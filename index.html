@@ -985,7 +985,7 @@
 
   <main>
     <!-- ==================== 分頁 1：OnDuty ==================== -->
-    <section id="view-today" style="display:flex;flex-direction:column;gap:8px;">
+    <section id="view-today" style="display:flex;flex-direction:column;gap:8px;touch-action:pan-y;">
       <div class="card card-pad" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
         <div class="onduty-top-aligned-grid">
           <div class="flex-center">
@@ -1043,7 +1043,7 @@
       </div>
 
       <!-- 雙欄卡片（依所選更期動態顯示 A/P、P/N 或 N/明早A） -->
-      <div class="grid-2">
+      <div id="onduty-shift-cards-grid" class="grid-2">
         <!-- 左欄：當前更期卡片 -->
         <div class="card">
           <div class="panel-head bg-teal">
@@ -3695,790 +3695,608 @@
 
     function openSamplePatternViewerModal() {
       const tbody = document.getElementById('sample-pattern-tbody');
-      if (tbody) {
-        tbody.innerHTML = appState.patternSample.slice(0, 21).map((p, idx) => `
-          <tr>
-            <td style="font-weight:700;color:#64748b;background:#f8fafc;">${idx + 1}</td>
-            ${p.days.map(d => `<td class="duty-font"><span class="cell-pill ${getCellStyleClass(d)}">${d || '-'}</span></td>`).join('')}
-          </tr>
-        `).join('');
-      }
+      if (!tbody) return;
+      tbody.innerHTML = appState.patternSample.slice(0, 21).map(r => `
+        <tr>
+          <td style="font-weight:700;color:#64748b;">${r.row}</td>
+          ${r.days.map(d => `<td class="duty-font"><span class="cell-pill ${getDutyBadgeClass(d)}">${d || '-'}</span></td>`).join('')}
+        </tr>
+      `).join('');
       document.getElementById('sample-viewer-modal').classList.remove('hidden');
     }
+
     function closeSamplePatternViewerModal() {
       document.getElementById('sample-viewer-modal').classList.add('hidden');
     }
 
-    function switchTab(tab) {
-      ['today', 'roster', 'predict', 'al2027'].forEach(t => {
-        const el = document.getElementById('view-' + t);
-        if (el) el.classList.toggle('hidden', t !== tab);
-        const navBtn = document.getElementById('nav-' + t);
-        if (navBtn) navBtn.classList.toggle('active', t === tab);
-      });
-      if (tab === 'today') renderTodayView();
-      if (tab === 'roster') renderRosterTable();
-      if (tab === 'predict') {
-        expandPredictQueryPanel();
-        runRowCyclePrediction(false);
-      }
-      if (tab === 'al2027') render2027AlTable();
-    }
-
     function normalizeDutyCode(code) {
-      const c = unwrapBracketDuty(sanitizeTwoLetterDutyCode(code));
-      if (!c) return '';
+      if (!code) return '';
+      let c = unwrapBracketDuty(sanitizeTwoLetterDutyCode(code));
+      if (c.includes('/')) {
+        const parts = c.split('/').map(s => s.trim());
+        const last = parts[parts.length - 1];
+        if (last === '替' || last === '替位') return parts[0];
+        if (last === 'N') return 'Na';
+        return last;
+      }
       if (c === '11-8' || c === '11/8') return '11/8';
       if (c === '9-6' || c === '9/5') return '9/5';
-      const u = c.toUpperCase();
-      const map = { 'AA': 'Aa', 'AC': 'Ac', 'AD': 'Ad', 'AE': 'Ae', 'PA': 'Pa', 'PE': 'Pe', 'PU': 'Pu', 'EC': 'Ec', 'ED': 'Ed', 'NA': 'Na', 'NE': 'Ne' };
-      return map[u] || c;
-    }
-
-    function isAShiftCode(code) {
-      if (hasSquareBrackets(code)) return false;
-      const c = unwrapBracketDuty(sanitizeTwoLetterDutyCode(code)).toUpperCase();
-      return ['AA', 'AC', 'AD', 'AE', 'A', 'A/P'].includes(c);
-    }
-
-    function isPShiftCode(code) {
-      if (hasSquareBrackets(code)) return false;
-      const c = unwrapBracketDuty(sanitizeTwoLetterDutyCode(code)).toUpperCase();
-      return ['PA', 'PE', 'PU', 'EC', 'ED', 'P'].includes(c);
-    }
-
-    function isMidShiftCode(code) {
-      if (hasSquareBrackets(code)) return false;
-      const c = unwrapBracketDuty(sanitizeTwoLetterDutyCode(code)).toUpperCase();
-      return ['11-8', '11/8', '9-6', '9/5'].includes(c);
-    }
-
-    function isNightNCode(code) {
-      if (hasSquareBrackets(code)) return false;
-      const c = unwrapBracketDuty(sanitizeTwoLetterDutyCode(code)).toUpperCase();
-      return ['NA', 'NE', 'N'].includes(c) || c.endsWith('/N');
+      if (c === 'A' || c === 'Aa') return 'Aa';
+      if (c === 'P' || c === 'Pa') return 'Pa';
+      if (c === 'N') return 'Na';
+      return c;
     }
 
     function isLeaveOrOffCode(code) {
-      if (hasSquareBrackets(code)) return true;
-      const c = unwrapBracketDuty(sanitizeTwoLetterDutyCode(code)).toUpperCase();
-      return !c || c === 'O' || c === 'WO' || c === 'OW' || c === 'AL' || c === 'SH' || c === 'PH' || c === 'SL' || c.startsWith('SH/') || c.startsWith('SL/');
+      if (!code) return true;
+      const c = unwrapBracketDuty(code).toUpperCase();
+      return ['O', 'WO', 'OW', 'AL', 'SL', 'SH', 'PH', 'CL', 'ML', 'VL'].includes(c);
     }
 
-    function getShiftSortWeight(code) {
-      const norm = normalizeDutyCode(code);
-      if (isAShiftCode(code)) {
-        const orderA = { 'Aa': 1, 'Ac': 2, 'Ad': 3, 'Ae': 4, 'A': 5, 'A/P': 6 };
-        return 100 + (orderA[norm] || 9);
-      }
-      if (isMidShiftCode(code)) {
-        const orderMid = { '9/5': 1, '11/8': 2 };
-        return 200 + (orderMid[norm] || 9);
-      }
-      if (isPShiftCode(code)) {
-        const orderP = { 'Pa': 1, 'Pe': 2, 'Pu': 3, 'Ec': 4, 'Ed': 5, 'P': 6 };
-        return 300 + (orderP[norm] || 9);
-      }
-      if (isNightNCode(code)) {
-        const orderN = { 'Na': 1, 'Ne': 2, 'N': 3 };
-        return 400 + (orderN[norm] || 9);
-      }
-      return 900;
+    function isPredictOffBadgeCode(code) {
+      if (!code) return false;
+      const c = unwrapBracketDuty(code).toUpperCase();
+      return ['O', 'WO', 'OW', 'SH', 'PH', 'AL'].includes(c) || c.startsWith('SH/');
     }
 
-    function sortStaffByShiftCategoryAndName(list) {
-      return [...list].sort((a, b) => {
-        const wa = getShiftSortWeight(a.code);
-        const wb = getShiftSortWeight(b.code);
-        if (wa !== wb) return wa - wb;
-        const rowA = a.row || 999;
-        const rowB = b.row || 999;
-        if (rowA !== rowB) return rowA - rowB;
-        return a.name.localeCompare(b.name, 'zh-Hant');
+    function isMidShiftCode(code) {
+      const c = unwrapBracketDuty(code).trim();
+      return c === '11-8' || c === '11/8' || c === '9-6' || c === '9/5' || c.endsWith('/11-8') || c.endsWith('/11/8');
+    }
+
+    function isMorningACode(code) {
+      const c = unwrapBracketDuty(code);
+      if (!c || isLeaveOrOffCode(c) || isMidShiftCode(c)) return false;
+      const upper = c.toUpperCase();
+      if (upper === 'AA' || upper === 'AC' || upper === 'AD' || upper === 'AE' || upper === 'A') return true;
+      if (c.includes('/')) {
+        const parts = c.split('/').map(s => s.trim().toUpperCase());
+        return parts.some(p => ['AA', 'AC', 'AD', 'AE', 'A'].includes(p));
+      }
+      return false;
+    }
+
+    function isAfternoonPCode(code) {
+      const c = unwrapBracketDuty(code);
+      if (!c || isLeaveOrOffCode(c) || isMidShiftCode(c)) return false;
+      const upper = c.toUpperCase();
+      if (['PA', 'PE', 'PU', 'EC', 'ED', 'P'].includes(upper)) return true;
+      if (c.includes('/')) {
+        const parts = c.split('/').map(s => s.trim().toUpperCase());
+        return parts.some(p => ['PA', 'PE', 'PU', 'EC', 'ED', 'P'].includes(p));
+      }
+      return false;
+    }
+
+    function isNightNCode(code) {
+      const c = unwrapBracketDuty(code);
+      if (!c || isLeaveOrOffCode(c) || isMidShiftCode(c)) return false;
+      const upper = c.toUpperCase();
+      if (upper === 'NA' || upper === 'NE' || upper === 'N') return true;
+      if (c.includes('/')) {
+        const parts = c.split('/').map(s => s.trim().toUpperCase());
+        return parts.some(p => ['NA', 'NE', 'N'].includes(p));
+      }
+      return false;
+    }
+
+    function getDutyBadgeClass(code) {
+      if (!code) return 'st-leave';
+      const inner = unwrapBracketDuty(code);
+      if (isIncompleteSingleLetter(code)) return 'st-single-warn';
+      const u = inner.toUpperCase();
+      if (u === 'AL') return 'st-al';
+      if (isLeaveOrOffCode(inner)) return 'st-leave';
+      if (inner.includes('SH') || inner.includes('替')) return 'st-sh';
+      if (isMidShiftCode(inner)) return 'st-mid';
+      if (isMorningACode(inner)) return 'st-a';
+      if (isAfternoonPCode(inner)) return 'st-p';
+      if (isNightNCode(inner)) return 'st-n';
+      return 'st-leave';
+    }
+
+    function countWorkingByCategory(rows, dayIdx) {
+      let aCount = 0;
+      let pCount = 0;
+      let midCount = 0;
+      let nCount = 0;
+      rows.forEach(r => {
+        const rawCode = (r.duties[dayIdx] || '').trim();
+        if (!rawCode || hasSquareBrackets(rawCode)) return;
+        if (isMorningACode(rawCode)) aCount++;
+        else if (isAfternoonPCode(rawCode)) pCount++;
+        else if (isMidShiftCode(rawCode)) midCount++;
+        else if (isNightNCode(rawCode)) nCount++;
       });
+      return { aCount, pCount, midCount, nCount };
+    }
+
+    function isRowFullWeekAnnualLeave(duties) {
+      if (!Array.isArray(duties) || duties.length < 5) return false;
+      let alCount = 0;
+      for (let i = 0; i < 7; i++) {
+        const d = unwrapBracketDuty((duties[i] || '').trim()).toUpperCase();
+        if (d === 'AL') alCount++;
+      }
+      return alCount >= 5;
+    }
+
+    function switchTab(tab) {
+      if (appState.pendingRosterChanges.length > 0 && tab !== 'roster') {
+        const proceed = confirm(`DutyList 尚有 ${appState.pendingRosterChanges.length} 項未確認儲存的修改！\n按「確定」將放棄未儲存修改並切換頁面，按「取消」留在 DutyList 儲存。`);
+        if (!proceed) return;
+        discardPendingRosterChanges(true);
+      }
+
+      ['today', 'roster', 'predict', 'al2027'].forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+        document.getElementById('nav-' + t).classList.toggle('active', t === tab);
+      });
+      if (tab === 'today') {
+        const effectiveToday = getEffectiveOnDutyDateStr(new Date());
+        document.getElementById('today-date-picker').value = effectiveToday;
+        updateLiveClockAndAutoSlot(true);
+        renderTodayView();
+      }
+      if (tab === 'roster') renderRosterTable();
+      if (tab === 'predict') runRowCyclePrediction(false);
+      if (tab === 'al2027') render2027AlTable();
     }
 
     function setShiftSlot(slot, isManual = true) {
       appState.selectedSlot = slot;
-      if (isManual) {
-        appState.manualSlotOverride = true;
-      }
-      ['A', 'P', 'N'].forEach(s => {
-        const btn = document.getElementById('slot-' + s);
-        if (btn) btn.classList.toggle('active', s === slot);
-      });
+      if (isManual) appState.manualSlotOverride = true;
+      ['A', 'P', 'N'].forEach(s => document.getElementById('slot-' + s).classList.toggle('active', s === slot));
       renderTodayView();
     }
 
-    function cycleShiftSlotBySwipe(direction) {
+    // ==================== 滑動切換更期（A -> P -> N -> 下一日 A） ====================
+    function cycleShiftSlotBySwipe(delta) {
       const order = ['A', 'P', 'N'];
       const curIdx = order.indexOf(appState.selectedSlot);
       if (curIdx === -1) return;
-      const nextIdx = (curIdx + direction + order.length) % order.length;
-      setShiftSlot(order[nextIdx], true);
+
+      const picker = document.getElementById('today-date-picker');
+      const curDateStr = (picker && picker.value) ? picker.value : getEffectiveOnDutyDateStr(new Date());
+
+      if (delta > 0) {
+        // 向左滑：前進下一更（A -> P -> N -> 下一日 A）
+        if (curIdx < 2) {
+          setShiftSlot(order[curIdx + 1], true);
+        } else {
+          if (picker) picker.value = addDaysToDateStr(curDateStr, 1);
+          setShiftSlot('A', true);
+        }
+      } else if (delta < 0) {
+        // 向右滑：返回上一更（N -> P -> A -> 前一日 N）
+        if (curIdx > 0) {
+          setShiftSlot(order[curIdx - 1], true);
+        } else {
+          if (picker) picker.value = addDaysToDateStr(curDateStr, -1);
+          setShiftSlot('N', true);
+        }
+      }
     }
 
     function initSwipeGestureOnTodayView() {
-      const container = document.getElementById('view-today');
-      if (!container) return;
+      const swipeZone = document.getElementById('view-today');
+      if (!swipeZone) return;
       let startX = 0, startY = 0;
 
-      container.addEventListener('touchstart', e => {
-        if (e.touches.length === 1) {
-          startX = e.touches[0].clientX;
-          startY = e.touches[0].clientY;
-        }
+      swipeZone.addEventListener('touchstart', e => {
+        if (!e.touches || e.touches.length !== 1) return;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
       }, { passive: true });
 
-      container.addEventListener('touchend', e => {
-        if (e.changedTouches.length !== 1) return;
+      swipeZone.addEventListener('touchend', e => {
+        if (!e.changedTouches || e.changedTouches.length !== 1) return;
         const dx = e.changedTouches[0].clientX - startX;
         const dy = e.changedTouches[0].clientY - startY;
-        if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-          if (dx < 0) cycleShiftSlotBySwipe(1);
-          else cycleShiftSlotBySwipe(-1);
+        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+          if (dx < 0) {
+            cycleShiftSlotBySwipe(1);
+          } else {
+            cycleShiftSlotBySwipe(-1);
+          }
         }
       }, { passive: true });
     }
 
-    function getShiftTimeByCode(code, isTonightNextNight = false) {
-      const norm = normalizeDutyCode(code);
-      const spec = DUTY_SPEC_MAP[norm];
-      if (!spec) return { work: '依更表安排', meal: '依崗位安排', mealStart: '13:00' };
-      if (isNightNCode(code)) {
-        return {
-          work: isTonightNextNight ? '今夜2230-明朝0718' : '前夜2230-今朝0718',
-          meal: spec.mealText,
-          mealStart: spec.mealStart
-        };
+    function renderPersonCardHTML(p, badgeClass, slotTargetDateStr, isTonightNextNight = false, isCardDisabled = false) {
+      const isHighlighted = (appState.highlightedStaff === p.name);
+      const effectiveCode = p.code;
+      const puSubNote = p.puSubFromStaff
+        ? `替 ${p.puSubFromStaff} (${p.puSubSlot || effectiveCode})`
+        : (p.savedPuSubNote || '');
+      const status = evaluateStaffLiveStatus(p.name, effectiveCode, slotTargetDateStr, isTonightNextNight, puSubNote);
+
+      const displayCode = status.isCoveringPartner ? status.effectiveCode : effectiveCode;
+
+      const cardClasses = ['person-chip'];
+      if (isCardDisabled) {
+        cardClasses.push('st-empty-slot');
+      } else if (status.cssClass) {
+        cardClasses.push(status.cssClass);
       }
-      return { work: spec.work, meal: spec.mealText, mealStart: spec.mealStart };
-    }
-
-    function findMatchingStaffList(allStaffList, targetCodes) {
-      if (!targetCodes || !targetCodes.length) return [];
-      return allStaffList.filter(p => targetCodes.includes(normalizeDutyCode(p.code)));
-    }
-
-    function getShiftSlotFromCode(code) {
-      if (isAShiftCode(code)) return 'A';
-      if (isMidShiftCode(code)) return 'M';
-      if (isPShiftCode(code)) return 'P';
-      if (isNightNCode(code)) return 'N';
-      return '';
-    }
-
-    function openMealSwapModal(staffName, staffCode, selectedDateStr) {
-      const modal = document.getElementById('meal-swap-modal');
-      const titleEl = document.getElementById('meal-swap-modal-title');
-      const descEl = document.getElementById('meal-swap-modal-desc');
-      const listEl = document.getElementById('meal-swap-candidates-list');
-      if (!modal || !listEl) return;
-
-      const mondayStr = getMondayOfDate(selectedDateStr);
-      const weekObj = appState.weeks[mondayStr];
-      if (!weekObj || !Array.isArray(weekObj.rows)) return;
-
-      const d = parseLocalDate(selectedDateStr);
-      const dayIdx = (d.getDay() + 6) % 7;
-      const mySlot = getShiftSlotFromCode(staffCode);
-      const myMeal = getEffectiveMealInfo(staffName, staffCode, selectedDateStr);
-
-      titleEl.textContent = `⇄ 互調食飯時間（${staffName}）`;
-      descEl.innerHTML = `目前 <strong>${staffName}</strong>（<span class="duty-font">${staffCode}</span>）食飯時段：<strong>${myMeal.mealText}</strong>`
-        + (myMeal.isSwapped ? `<br><span style="color:#be185d;">已與 ${myMeal.swapPartner} 互調，點擊下方「還原原本食飯時間」可恢復。</span>` : '');
-
-      const candidates = [];
-      weekObj.rows.forEach((r, idx) => {
-        const name = (r.name || '').trim();
-        if (!name || name === staffName) return;
-        const effInfo = getEffectiveDutyWithPuSlSub(selectedDateStr, name);
-        const code = effInfo.code;
-        if (!code || isLeaveOrOffCode(code)) return;
-        const slot = getShiftSlotFromCode(code);
-        const isCompatible = (slot === mySlot) || ((mySlot === 'A' || mySlot === 'M' || mySlot === 'P') && (slot === 'A' || slot === 'M' || slot === 'P'));
-        if (isCompatible) {
-          const cMeal = getEffectiveMealInfo(name, code, selectedDateStr);
-          candidates.push({ row: r.row || idx + 1, name, code, slot, meal: cMeal });
-        }
-      });
-
-      const sortedCandidates = sortStaffByShiftCategoryAndName(candidates);
-
-      let html = '';
-      if (myMeal.isSwapped) {
-        html += `
-          <button type="button" onclick="resetMealSwapForStaff('${staffName}', '${selectedDateStr}')" class="btn-sm btn-rose" style="width:100%;padding:8px;justify-content:center;">
-            ↩ 還原 ${staffName}（及 ${myMeal.swapPartner}）原本食飯時間
-          </button>
-        `;
-      }
-
-      if (!sortedCandidates.length) {
-        html += `<div style="text-align:center;color:#94a3b8;padding:12px;">同更期暫無其他可互調食飯的同事</div>`;
-      } else {
-        html += sortedCandidates.map(c => {
-          const isCurrentPartner = (myMeal.isSwapped && myMeal.swapPartner === c.name);
-          return `
-            <div onclick="executeMealSwap('${staffName}', '${staffCode}', '${c.name}', '${c.code}', '${selectedDateStr}')"
-                 style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:8px;border:1px solid ${isCurrentPartner ? '#f472b6' : '#cbd5e1'};background:${isCurrentPartner ? '#fdf2f8' : '#f8fafc'};cursor:pointer;">
-              <div style="display:flex;align-items:center;gap:6px;">
-                <span style="font-size:10px;color:#94a3b8;width:18px;">${c.row}.</span>
-                <strong style="font-size:13px;color:#0f172a;">${c.name}</strong>
-                <span class="code-badge duty-font">${c.code}</span>
-              </div>
-              <div style="text-align:right;font-size:11px;font-weight:700;color:#b45309;">
-                🍽️ ${c.meal.mealText}
-              </div>
-            </div>
-          `;
-        }).join('');
-      }
-
-      listEl.innerHTML = html;
-      modal.classList.remove('hidden');
-    }
-
-    function closeMealSwapModal() {
-      const modal = document.getElementById('meal-swap-modal');
-      if (modal) modal.classList.add('hidden');
-    }
-
-    function executeMealSwap(staffA, codeA, staffB, codeB, selectedDateStr) {
-      if (!appState.mealSwapsByDate[selectedDateStr]) {
-        appState.mealSwapsByDate[selectedDateStr] = {};
-      }
-      const daySwaps = appState.mealSwapsByDate[selectedDateStr];
-
-      if (daySwaps[staffA]?.partner) {
-        const oldP = daySwaps[staffA].partner;
-        delete daySwaps[oldP];
-        delete daySwaps[staffA];
-      }
-      if (daySwaps[staffB]?.partner) {
-        const oldP = daySwaps[staffB].partner;
-        delete daySwaps[oldP];
-        delete daySwaps[staffB];
-      }
-
-      const specA = DUTY_SPEC_MAP[normalizeDutyCode(codeA)] || { mealStart: '13:00', mealStartMin: 780, mealEndMin: 840, mealText: '依崗位' };
-      const specB = DUTY_SPEC_MAP[normalizeDutyCode(codeB)] || { mealStart: '13:00', mealStartMin: 780, mealEndMin: 840, mealText: '依崗位' };
-
-      daySwaps[staffA] = {
-        partner: staffB,
-        partnerCode: codeB,
-        mealStart: specB.mealStart,
-        mealStartMin: specB.mealStartMin,
-        mealEndMin: specB.mealEndMin,
-        mealText: `${specB.mealText} (與${staffB}調)`,
-        origMealStartMin: specA.mealStartMin,
-        origMealEndMin: specA.mealEndMin
-      };
-      daySwaps[staffB] = {
-        partner: staffA,
-        partnerCode: codeA,
-        mealStart: specA.mealStart,
-        mealStartMin: specA.mealStartMin,
-        mealEndMin: specA.mealEndMin,
-        mealText: `${specA.mealText} (與${staffA}調)`,
-        origMealStartMin: specB.mealStartMin,
-        origMealEndMin: specB.mealEndMin
-      };
-
-      saveMealSwaps();
-      closeMealSwapModal();
-      renderTodayView();
-    }
-
-    function resetMealSwapForStaff(staffName, selectedDateStr) {
-      const daySwaps = appState.mealSwapsByDate[selectedDateStr];
-      if (daySwaps && daySwaps[staffName]) {
-        const partner = daySwaps[staffName].partner;
-        delete daySwaps[staffName];
-        if (partner && daySwaps[partner]) {
-          delete daySwaps[partner];
-        }
-        saveMealSwaps();
-      }
-      closeMealSwapModal();
-      renderTodayView();
-    }
-
-    function renderPersonCardHTML(p, badgeClass, selectedDateStr, isTonightNextNight = false, customTargetDateForWa = '') {
-      const st = evaluateStaffLiveStatus(p.name, p.code, selectedDateStr, isTonightNextNight, p.puSubNote || '');
-      const cardStateClass = st.cssClass ? ` ${st.cssClass}` : '';
-      const hlClass = appState.highlightedStaff === p.name ? ' hl' : '';
-
-      const displayDutyCode = st.effectiveCode || p.code;
-      const showSwappedDutyBadge = (st.isCoveringPartner && displayDutyCode !== p.code);
+      if (isHighlighted) cardClasses.push('hl');
 
       let pillsHtml = '';
-      if (st.state === 'not-started') {
-        pillsHtml += `<span class="status-mini-pill not-started">未上班</span>`;
-      } else if (st.state === 'meal') {
-        pillsHtml += `<span class="status-mini-pill meal">🍽️ 食飯中</span>`;
-      } else if (st.state === 'off-work') {
-        pillsHtml += `<span class="status-mini-pill off-work">已放工</span>`;
+      if (!isCardDisabled) {
+        if (status.puSubNote) {
+          pillsHtml += `<span class="status-mini-pill pu-sub-sl">🔄 ${status.puSubNote}</span>`;
+        }
+        if (status.isSwapped && status.swapPartner) {
+          pillsHtml += `<span class="status-mini-pill swapped-meal">⇄ 調飯(${status.swapPartner})</span>`;
+        }
+        if (status.state === 'not-started') {
+          pillsHtml += `<span class="status-mini-pill not-started">未上班</span>`;
+        } else if (status.state === 'meal') {
+          pillsHtml += `<span class="status-mini-pill meal">食飯中</span>`;
+        } else if (status.state === 'off-work') {
+          pillsHtml += `<span class="status-mini-pill off-work">已放工</span>`;
+        } else if (status.state === 'working') {
+          if (status.reliefLabel) {
+            pillsHtml += `<span class="status-mini-pill relief">${status.reliefLabel}</span>`;
+          }
+          if (status.zoneLabel) {
+            pillsHtml += `<span class="status-mini-pill zone">${status.zoneLabel}</span>`;
+          }
+        }
       }
 
-      if (st.puSubNote) {
-        pillsHtml += `<span class="status-mini-pill pu-sub-sl">${st.puSubNote}</span>`;
-      }
+      const subRowHtml = pillsHtml ? `<div class="chip-sub-row">${pillsHtml}</div>` : '';
+      const clickHandler = isCardDisabled ? '' : `onclick="openStaffDutyDetailModal('${p.name}')"`;
 
-      if (showSwappedDutyBadge) {
-        pillsHtml += `<span class="status-mini-pill swapped-duty">替${st.swapPartner}(${displayDutyCode})</span>`;
-      }
+      const nameElementHtml = isCardDisabled
+        ? `<span class="chip-staff-name" style="color:#94a3b8;">${p.name}</span>`
+        : renderWhatsAppStaffLinkHtml(p.name, {
+            extraClass: 'chip-staff-name',
+            title: `點擊開啟 ${p.name} 的 WhatsApp（點擊卡片其他位置可看更期細節）`
+          });
 
-      if (st.reliefLabel) {
-        pillsHtml += `<span class="status-mini-pill relief">🔄 ${st.reliefLabel}</span>`;
-      }
-
-      if (st.isSwapped) {
-        pillsHtml += `<span class="status-mini-pill swapped-meal">⇄ 調飯(${st.swapPartner})</span>`;
-      }
-
-      if (st.zoneLabel) {
-        pillsHtml += `<span class="status-mini-pill zone">📍 ${st.zoneLabel}</span>`;
-      }
-
-      const normCode = normalizeDutyCode(p.code);
-      const is118Staff = (normCode === '11/8' || normCode === '11-8');
-      const waTargetDate = customTargetDateForWa || selectedDateStr;
-      const waCustomMsg = is118Staff ? build118SwapWhatsAppMessage(waTargetDate) : '';
-      const waTitle = is118Staff
-        ? `點擊開啟 WhatsApp 傳送：「${waCustomMsg}」`
-        : `開啟 ${p.name} 的 WhatsApp`;
+      const badgeLabel = isCardDisabled
+        ? `缺 ${effectiveCode}`
+        : (status.isCoveringPartner ? `${displayCode} (替${effectiveCode})` : displayCode);
 
       return `
-        <div onclick="openStaffDetailModal('${p.name}')" class="person-chip${cardStateClass}${hlClass}" title="點擊查看 ${p.name} 詳細更期、食飯及工作簡介">
+        <div ${clickHandler} class="${cardClasses.join(' ')}" title="${isCardDisabled ? 'SL 病假懸空崗位' : '點擊查看該同事當日更期、工作簡介及未來 7 日更期'}">
           <div class="chip-top-row">
             <div class="chip-name-wrap">
               <span class="chip-row-num">${p.row}.</span>
-              ${renderWhatsAppStaffLinkHtml(p.name, { messageText: waCustomMsg, extraClass: 'chip-staff-name', title: waTitle })}
+              ${nameElementHtml}
             </div>
             <div class="chip-badges-wrap">
-              <span class="code-badge ${badgeClass} duty-font">${p.code}</span>
+              <span class="code-badge ${isCardDisabled ? 'warn' : badgeClass} duty-font">${badgeLabel}</span>
             </div>
           </div>
-          ${pillsHtml ? `<div class="chip-sub-row">${pillsHtml}</div>` : ''}
+          ${subRowHtml}
         </div>
       `;
     }
 
-    function renderEmptyShiftSlotCardHTML(labelText = '空缺') {
-      return `
-        <div class="person-chip st-empty-slot">
-          <div class="chip-top-row">
-            <div class="chip-name-wrap">
-              <span class="chip-row-num">-</span>
-              <span class="chip-staff-name" style="color:#94a3b8;font-weight:600;">（${labelText}）</span>
-            </div>
-          </div>
-        </div>
-      `;
+    function padDutyCardsWithMissingSlots(workingStaffList, requiredCoreCodes, allDayRoster) {
+      const displayList = workingStaffList.map(p => ({ ...p, isDisabledEmpty: false }));
+      const presentNormCodes = new Set(
+        workingStaffList
+          .filter(p => !hasSquareBrackets(p.code))
+          .map(p => normalizeDutyCode(p.code))
+      );
+
+      requiredCoreCodes.forEach(reqCode => {
+        if (!presentNormCodes.has(reqCode)) {
+          const slHolder = (allDayRoster || []).find(p => {
+            const raw = unwrapBracketDuty(p.code).toUpperCase();
+            return raw === 'SL' || raw.startsWith('SL/');
+          });
+          displayList.push({
+            row: slHolder ? slHolder.row : '—',
+            name: slHolder ? `${slHolder.name} (SL)` : '待補位 (SL)',
+            code: reqCode,
+            isDisabledEmpty: true
+          });
+        }
+      });
+
+      return displayList;
     }
 
-    function padDutyCardListWithEmptySlots(listHtml, currentCount, minSlots = 4) {
-      let result = listHtml;
-      for (let i = currentCount; i < minSlots; i++) {
-        result += renderEmptyShiftSlotCardHTML('空缺');
+    // ==================== 大夫 / 姑娘 Duty 渲染與編輯邏輯 ====================
+    function getMedDutyKeyForDateSlot(dateStr, slot) {
+      return `${dateStr}_${slot}`;
+    }
+
+    function getMedDutyDataForDateSlot(dateStr, slot) {
+      const key = getMedDutyKeyForDateSlot(dateStr, slot);
+      if (!appState.medDutyByDateSlot[key]) {
+        appState.medDutyByDateSlot[key] = { doctors: [], nurses: [] };
       }
-      return result;
+      return appState.medDutyByDateSlot[key];
     }
 
-    function getPuSubNoteForDate(dateStr, staffName) {
-      if (!appState.puSubNotes || !appState.puSubNotes[dateStr]) return '';
-      return appState.puSubNotes[dateStr][normalizeStaffNameForMatch(staffName)] || '';
-    }
+    function renderMedicalStaffDutyCard(dateStr, slot) {
+      const data = getMedDutyDataForDateSlot(dateStr, slot);
+      const doctors = Array.isArray(data.doctors) ? data.doctors : [];
+      const nurses = Array.isArray(data.nurses) ? data.nurses : [];
+      const total = doctors.length + nurses.length;
 
-    function getEffectiveNightNStaffForDate(targetDateStr) {
-      const baseRoster = getShiftRosterByDate(targetDateStr);
-      return baseRoster.filter(p => isNightNCode(p.code));
-    }
-
-    function getMedDutyKey(dateStr, slot) {
-      return `${dateStr}__${slot}`;
-    }
-
-    function getMedDutyForDateAndSlot(dateStr, slot) {
-      const key = getMedDutyKey(dateStr, slot);
-      const entry = appState.medDutyByDateSlot?.[key];
-      return {
-        doctors: Array.isArray(entry?.doctors) ? entry.doctors : [],
-        nurses: Array.isArray(entry?.nurses) ? entry.nurses : []
-      };
-    }
-
-    function renderMedDutySection(selectedDateStr, slot) {
       const titleEl = document.getElementById('med-duty-card-title');
       const totalEl = document.getElementById('med-duty-total-count');
       const docCountEl = document.getElementById('med-doc-count');
       const nurseCountEl = document.getElementById('med-nurse-count');
       const docListEl = document.getElementById('med-doc-list');
       const nurseListEl = document.getElementById('med-nurse-list');
-      if (!docListEl || !nurseListEl) return;
 
-      const data = getMedDutyForDateAndSlot(selectedDateStr, slot);
-      const total = data.doctors.length + data.nurses.length;
-
-      if (titleEl) titleEl.textContent = `🩺 大夫 / 姑娘 Duty（${slot} 更）`;
+      if (titleEl) titleEl.textContent = `🩺 大夫 / 姑娘 Duty (${slot} 更)`;
       if (totalEl) totalEl.textContent = `${total}人`;
-      if (docCountEl) docCountEl.textContent = `${data.doctors.length}人`;
-      if (nurseCountEl) nurseCountEl.textContent = `${data.nurses.length}人`;
+      if (docCountEl) docCountEl.textContent = `${doctors.length}人`;
+      if (nurseCountEl) nurseCountEl.textContent = `${nurses.length}人`;
 
-      if (!data.doctors.length) {
-        docListEl.innerHTML = `<div style="text-align:center;color:#94a3b8;font-size:11px;padding:8px 4px;border:1px dashed #d8b4fe;border-radius:6px;background:#fff;">未填寫當值大夫</div>`;
-      } else {
-        docListEl.innerHTML = data.doctors.map(d => `
-          <div onclick="openMedDutyModal()" class="med-person-item" title="點擊編輯大夫名單">
-            <strong style="color:#4c1d95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${d.name}</strong>
-            ${d.post ? `<span class="med-post-badge">${d.post}</span>` : ''}
-          </div>
-        `).join('');
+      if (docListEl) {
+        docListEl.innerHTML = doctors.length
+          ? doctors.map((item, idx) => `
+              <div class="med-person-item" onclick="openMedDutyModal()" title="點擊編輯大夫名單">
+                <strong style="color:#4c1d95;">${idx + 1}. ${item.name}</strong>
+                ${item.post ? `<span class="med-post-badge">${item.post}</span>` : ''}
+              </div>
+            `).join('')
+          : `<div onclick="openMedDutyModal()" style="text-align:center;color:#a855f7;font-size:11px;padding:8px 4px;cursor:pointer;">點擊新增當值大夫</div>`;
       }
 
-      if (!data.nurses.length) {
-        nurseListEl.innerHTML = `<div style="text-align:center;color:#94a3b8;font-size:11px;padding:8px 4px;border:1px dashed #f9a8d4;border-radius:6px;background:#fff;">未填寫當值姑娘</div>`;
-      } else {
-        nurseListEl.innerHTML = data.nurses.map(n => `
-          <div onclick="openMedDutyModal()" class="med-person-item" title="點擊編輯姑娘名單">
-            <strong style="color:#831843;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${n.name}</strong>
-            ${n.post ? `<span class="med-post-badge">${n.post}</span>` : ''}
-          </div>
-        `).join('');
+      if (nurseListEl) {
+        nurseListEl.innerHTML = nurses.length
+          ? nurses.map((item, idx) => `
+              <div class="med-person-item" onclick="openMedDutyModal()" title="點擊編輯姑娘名單">
+                <strong style="color:#831843;">${idx + 1}. ${item.name}</strong>
+                ${item.post ? `<span class="med-post-badge">${item.post}</span>` : ''}
+              </div>
+            `).join('')
+          : `<div onclick="openMedDutyModal()" style="text-align:center;color:#db2777;font-size:11px;padding:8px 4px;cursor:pointer;">點擊新增當值姑娘</div>`;
       }
     }
 
     function openMedDutyModal() {
-      const selectedDateStr = document.getElementById('today-date-picker')?.value || getTodayLocalStr();
-      const slot = appState.selectedSlot || 'A';
-      const titleEl = document.getElementById('med-duty-modal-title');
-      const subEl = document.getElementById('med-duty-modal-subtitle');
-      if (titleEl) titleEl.textContent = `🩺 編輯大夫 / 姑娘 Duty（${slot} 更）`;
-      if (subEl) subEl.textContent = `日期：${selectedDateStr} · 時段：${slot} Duty（修改後自動儲存並同步）`;
-      renderMedDutyModalLists();
+      const dateStr = document.getElementById('today-date-picker').value || getEffectiveOnDutyDateStr(new Date());
+      const slot = appState.selectedSlot;
+      document.getElementById('med-duty-modal-subtitle').textContent = `日期：${dateStr} · 時段：${slot} Duty（資料自動儲存）`;
+      renderMedDutyModalLists(dateStr, slot);
       document.getElementById('med-duty-modal').classList.remove('hidden');
     }
 
     function closeMedDutyModal() {
       document.getElementById('med-duty-modal').classList.add('hidden');
+      renderTodayView();
     }
 
-    function renderMedDutyModalLists() {
-      const selectedDateStr = document.getElementById('today-date-picker')?.value || getTodayLocalStr();
-      const slot = appState.selectedSlot || 'A';
-      const data = getMedDutyForDateAndSlot(selectedDateStr, slot);
-
+    function renderMedDutyModalLists(dateStr, slot) {
+      const data = getMedDutyDataForDateSlot(dateStr, slot);
       const docEditEl = document.getElementById('med-doc-edit-list');
       const nurseEditEl = document.getElementById('med-nurse-edit-list');
 
       if (docEditEl) {
-        docEditEl.innerHTML = data.doctors.length ? data.doctors.map((item, idx) => `
-          <div class="toolbar" style="background:#fff;border:1px solid #e9d5ff;border-radius:6px;padding:4px 8px;">
-            <div><strong style="color:#5b21b6;">${item.name}</strong> ${item.post ? `<span class="med-post-badge" style="margin-left:4px;">${item.post}</span>` : ''}</div>
-            <button type="button" onclick="removeMedDutyItem('doctors', ${idx})" class="btn-sm btn-rose" style="font-size:10px;padding:2px 6px;">刪除</button>
-          </div>
-        `).join('') : '<div style="font-size:11px;color:#94a3b8;">暫無大夫資料</div>';
+        docEditEl.innerHTML = data.doctors.length
+          ? data.doctors.map((item, idx) => `
+              <div class="toolbar sub-box" style="padding:4px 7px;background:#fff;">
+                <span><strong>${idx + 1}. ${item.name}</strong> ${item.post ? `<span class="med-post-badge">${item.post}</span>` : ''}</span>
+                <button type="button" onclick="removeMedDutyItem('doctors', ${idx})" class="btn-sm btn-rose" style="padding:1px 6px;font-size:10px;">刪除</button>
+              </div>
+            `).join('')
+          : `<div style="font-size:11px;color:#94a3b8;">暫無當值大夫</div>`;
       }
 
       if (nurseEditEl) {
-        nurseEditEl.innerHTML = data.nurses.length ? data.nurses.map((item, idx) => `
-          <div class="toolbar" style="background:#fff;border:1px solid #fbcfe8;border-radius:6px;padding:4px 8px;">
-            <div><strong style="color:#9d174d;">${item.name}</strong> ${item.post ? `<span class="med-post-badge" style="margin-left:4px;">${item.post}</span>` : ''}</div>
-            <button type="button" onclick="removeMedDutyItem('nurses', ${idx})" class="btn-sm btn-rose" style="font-size:10px;padding:2px 6px;">刪除</button>
-          </div>
-        `).join('') : '<div style="font-size:11px;color:#94a3b8;">暫無姑娘資料</div>';
+        nurseEditEl.innerHTML = data.nurses.length
+          ? data.nurses.map((item, idx) => `
+              <div class="toolbar sub-box" style="padding:4px 7px;background:#fff;">
+                <span><strong>${idx + 1}. ${item.name}</strong> ${item.post ? `<span class="med-post-badge">${item.post}</span>` : ''}</span>
+                <button type="button" onclick="removeMedDutyItem('nurses', ${idx})" class="btn-sm btn-rose" style="padding:1px 6px;font-size:10px;">刪除</button>
+              </div>
+            `).join('')
+          : `<div style="font-size:11px;color:#94a3b8;">暫無當值姑娘</div>`;
       }
     }
 
-    function addMedDutyItem(role) {
-      const selectedDateStr = document.getElementById('today-date-picker')?.value || getTodayLocalStr();
-      const slot = appState.selectedSlot || 'A';
-      const key = getMedDutyKey(selectedDateStr, slot);
-
-      const nameInput = document.getElementById(role === 'doctors' ? 'med-doc-name-input' : 'med-nurse-name-input');
-      const postInput = document.getElementById(role === 'doctors' ? 'med-doc-post-input' : 'med-nurse-post-input');
+    function addMedDutyItem(roleKey) {
+      const dateStr = document.getElementById('today-date-picker').value || getEffectiveOnDutyDateStr(new Date());
+      const slot = appState.selectedSlot;
+      const nameInput = document.getElementById(roleKey === 'doctors' ? 'med-doc-name-input' : 'med-nurse-name-input');
+      const postInput = document.getElementById(roleKey === 'doctors' ? 'med-doc-post-input' : 'med-nurse-post-input');
       const nameVal = (nameInput?.value || '').trim();
       const postVal = (postInput?.value || '').trim();
       if (!nameVal) {
-        alert('請輸入姓名');
+        alert('請先輸入姓名！');
         return;
       }
-
-      if (!appState.medDutyByDateSlot[key]) {
-        appState.medDutyByDateSlot[key] = { doctors: [], nurses: [] };
-      }
-      appState.medDutyByDateSlot[key][role].push({ name: nameVal, post: postVal });
+      const data = getMedDutyDataForDateSlot(dateStr, slot);
+      data[roleKey].push({ name: nameVal, post: postVal });
       if (nameInput) nameInput.value = '';
       if (postInput) postInput.value = '';
-
       saveMedDutyData();
       saveState(false);
-      renderMedDutyModalLists();
-      renderMedDutySection(selectedDateStr, slot);
+      renderMedDutyModalLists(dateStr, slot);
+      renderMedicalStaffDutyCard(dateStr, slot);
     }
 
-    function removeMedDutyItem(role, idx) {
-      const selectedDateStr = document.getElementById('today-date-picker')?.value || getTodayLocalStr();
-      const slot = appState.selectedSlot || 'A';
-      const key = getMedDutyKey(selectedDateStr, slot);
-      if (appState.medDutyByDateSlot[key] && Array.isArray(appState.medDutyByDateSlot[key][role])) {
-        appState.medDutyByDateSlot[key][role].splice(idx, 1);
-        saveMedDutyData();
-        saveState(false);
-        renderMedDutyModalLists();
-        renderMedDutySection(selectedDateStr, slot);
-      }
+    function removeMedDutyItem(roleKey, idx) {
+      const dateStr = document.getElementById('today-date-picker').value || getEffectiveOnDutyDateStr(new Date());
+      const slot = appState.selectedSlot;
+      const data = getMedDutyDataForDateSlot(dateStr, slot);
+      data[roleKey].splice(idx, 1);
+      saveMedDutyData();
+      saveState(false);
+      renderMedDutyModalLists(dateStr, slot);
+      renderMedicalStaffDutyCard(dateStr, slot);
     }
 
     function renderTodayView() {
-      const picker = document.getElementById('today-date-picker');
-      const selectedDateStr = picker.value || getTodayLocalStr();
-      picker.value = selectedDateStr;
-
-      const d = parseLocalDate(selectedDateStr);
+      const dateStr = document.getElementById('today-date-picker').value || getEffectiveOnDutyDateStr(new Date());
+      const d = parseLocalDate(dateStr);
+      const dayIdx = (d.getDay() + 6) % 7;
       const wDays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
       document.getElementById('today-weekday-badge').textContent = wDays[d.getDay()];
 
       const holBadge = document.getElementById('today-hk-holiday-badge');
-      if (HK_STATUTORY_HOLIDAYS[selectedDateStr]) {
-        holBadge.textContent = '法定假期：' + HK_STATUTORY_HOLIDAYS[selectedDateStr];
+      if (HK_STATUTORY_HOLIDAYS[dateStr]) {
+        holBadge.textContent = '法定假期：' + HK_STATUTORY_HOLIDAYS[dateStr];
         holBadge.classList.remove('hidden');
-      } else {
-        holBadge.classList.add('hidden');
-      }
+      } else { holBadge.classList.add('hidden'); }
 
-      const mondayStr = getMondayOfDate(selectedDateStr);
-      const dayIdx = (d.getDay() + 6) % 7;
-      const weekObj = appState.weeks[mondayStr];
+      const allTodayStaff = getShiftRosterByDate(dateStr);
+      const aStaff = allTodayStaff.filter(p => isMorningACode(p.code));
+      const pStaff = allTodayStaff.filter(p => isAfternoonPCode(p.code));
+      const midStaff = allTodayStaff.filter(p => isMidShiftCode(p.code));
+      const todayCellNStaff = allTodayStaff.filter(p => isNightNCode(p.code));
+
+      const nextDateStr = getNextDateStr(dateStr);
+      const allNextDayStaff = getShiftRosterByDate(nextDateStr);
+      const nextDayCellNStaff = allNextDayStaff.filter(p => isNightNCode(p.code));
+      const nextDayMorningAStaff = allNextDayStaff.filter(p => isMorningACode(p.code));
+
       const slot = appState.selectedSlot;
 
-      let aList = [], pList = [], midList = [], sleepingNList = [];
-      let allDayStaffPool = [];
+      let leftList = [], rightList = [], leftTitle = '', rightTitle = '', leftBadge = 'teal', rightBadge = 'indigo';
+      let leftTargetDate = dateStr;
+      let rightTargetDate = dateStr;
+      let leftIsTonightNight = false;
+      let rightIsTonightNight = false;
 
-      if (weekObj && Array.isArray(weekObj.rows)) {
-        weekObj.rows.forEach((r, idx) => {
-          const name = (r.name || '').trim();
-          const savedNote = name ? getPuSubNoteForDate(selectedDateStr, name) : '';
-          const eff = name ? getEffectiveDutyWithPuSlSub(selectedDateStr, name) : { code: sanitizeTwoLetterDutyCode(r.duties?.[dayIdx] || ''), puSubFromStaff: '', puSubSlot: '' };
-          const code = eff.code;
-          if (!name || !code) return;
-
-          const finalPuNote = savedNote || (eff.puSubFromStaff ? `替${eff.puSubFromStaff}病假` : '');
-          const item = {
-            row: r.row || idx + 1,
-            name,
-            code,
-            puSubNote: finalPuNote,
-            sheetDateStr: selectedDateStr,
-            isTonightNextNight: false
-          };
-
-          if (isAShiftCode(code)) { aList.push(item); allDayStaffPool.push(item); }
-          else if (isPShiftCode(code)) { pList.push(item); allDayStaffPool.push(item); }
-          else if (isMidShiftCode(code)) { midList.push(item); allDayStaffPool.push(item); }
-        });
+      if (slot === 'A') {
+        leftList = padDutyCardsWithMissingSlots(aStaff, ['Aa', 'Ac', 'Ad', 'Ae'], allTodayStaff);
+        rightList = padDutyCardsWithMissingSlots(pStaff, ['Pa', 'Pe', 'Ec', 'Ed'], allTodayStaff);
+        leftTitle = 'A Duty';
+        rightTitle = 'P Duty';
+        leftBadge = 'teal';
+        rightBadge = 'indigo';
+        leftTargetDate = dateStr;
+        rightTargetDate = dateStr;
+      } else if (slot === 'P') {
+        leftList = padDutyCardsWithMissingSlots(pStaff, ['Pa', 'Pe', 'Ec', 'Ed'], allTodayStaff);
+        rightList = nextDayCellNStaff;
+        leftTitle = 'P Duty';
+        rightTitle = `N Duty（今晚22:30開工 · 明日${formatDateToDdMm(nextDateStr)}格）`;
+        leftBadge = 'indigo';
+        rightBadge = 'indigo';
+        leftTargetDate = dateStr;
+        rightTargetDate = nextDateStr;
+        rightIsTonightNight = true;
+      } else {
+        leftList = nextDayCellNStaff;
+        rightList = padDutyCardsWithMissingSlots(nextDayMorningAStaff, ['Aa', 'Ac', 'Ad', 'Ae'], allNextDayStaff);
+        leftTitle = `N Duty（今晚22:30開工 · 明日${formatDateToDdMm(nextDateStr)}格）`;
+        rightTitle = `明早 A Duty（${formatDateToDdMm(nextDateStr)}）`;
+        leftBadge = 'indigo';
+        rightBadge = 'teal';
+        leftTargetDate = nextDateStr;
+        rightTargetDate = nextDateStr;
+        leftIsTonightNight = true;
       }
 
-      const todayNightStaffRaw = getEffectiveNightNStaffForDate(selectedDateStr);
-      sleepingNList = todayNightStaffRaw.map(p => ({
-        ...p,
-        puSubNote: p.savedPuSubNote || (p.puSubFromStaff ? `替${p.puSubFromStaff}病假` : ''),
-        sheetDateStr: selectedDateStr,
-        isTonightNextNight: false
-      }));
+      const leftActiveCount = leftList.filter(p => !p.isDisabledEmpty && !hasSquareBrackets(p.code)).length;
+      const rightActiveCount = rightList.filter(p => !p.isDisabledEmpty && !hasSquareBrackets(p.code)).length;
+      const midActiveCount = midStaff.filter(p => !hasSquareBrackets(p.code)).length;
+      const todayCellNCount = todayCellNStaff.filter(p => !hasSquareBrackets(p.code)).length;
 
-      const nextDateStr = getNextDateStr(selectedDateStr);
-      const nextDayNightStaffRaw = getEffectiveNightNStaffForDate(nextDateStr);
-      const tonightNightList = nextDayNightStaffRaw.map(p => ({
-        ...p,
-        puSubNote: p.savedPuSubNote || (p.puSubFromStaff ? `替${p.puSubFromStaff}病假` : ''),
-        sheetDateStr: nextDateStr,
-        isTonightNextNight: true
-      }));
+      document.getElementById('current-shift-title').textContent = leftTitle;
+      document.getElementById('current-shift-tag').textContent = slot === 'N' ? 'N Duty' : `${slot} Duty`;
+      document.getElementById('current-shift-count').textContent = leftActiveCount + '人';
 
-      const nextDayFullRoster = getShiftRosterByDate(nextDateStr);
-      const nextDayAList = nextDayFullRoster.filter(p => isAShiftCode(p.code)).map(p => ({
-        ...p,
-        puSubNote: p.savedPuSubNote || (p.puSubFromStaff ? `替${p.puSubFromStaff}病假` : ''),
-        sheetDateStr: nextDateStr,
-        isTonightNextNight: false
-      }));
+      const leftWarnEl = document.getElementById('current-shift-warn');
+      if (leftActiveCount < 2 && leftList.length > 0) {
+        leftWarnEl.textContent = `⚠ 缺${2 - leftActiveCount}人`;
+        leftWarnEl.classList.remove('hidden');
+      } else {
+        leftWarnEl.classList.add('hidden');
+      }
 
-      sleepingNList.forEach(p => allDayStaffPool.push(p));
-      tonightNightList.forEach(p => {
-        if (!allDayStaffPool.some(x => x.name === p.name && x.sheetDateStr === p.sheetDateStr)) {
-          allDayStaffPool.push(p);
-        }
-      });
+      document.getElementById('next-shift-title').textContent = rightTitle;
+      document.getElementById('next-shift-tag').textContent = slot === 'A' ? 'P Duty' : (slot === 'P' ? 'N Duty' : '明早 A');
+      document.getElementById('next-shift-count').textContent = rightActiveCount + '人';
 
-      aList = sortStaffByShiftCategoryAndName(aList);
-      pList = sortStaffByShiftCategoryAndName(pList);
-      midList = sortStaffByShiftCategoryAndName(midList);
-      sleepingNList = sortStaffByShiftCategoryAndName(sleepingNList);
-      const sortedTonightNightList = sortStaffByShiftCategoryAndName(tonightNightList);
-      const sortedNextDayAList = sortStaffByShiftCategoryAndName(nextDayAList);
+      const rightWarnEl = document.getElementById('next-shift-warn');
+      if (rightActiveCount < 2 && rightList.length > 0) {
+        rightWarnEl.textContent = `⚠ 缺${2 - rightActiveCount}人`;
+        rightWarnEl.classList.remove('hidden');
+      } else {
+        rightWarnEl.classList.add('hidden');
+      }
+
+      document.getElementById('mid-shift-count').textContent = midActiveCount + '人';
 
       const sleepingCard = document.getElementById('sleeping-shift-card');
       const sleepingListEl = document.getElementById('sleeping-shift-list');
       const sleepingCountEl = document.getElementById('sleeping-shift-count');
       if (slot === 'A') {
         sleepingCard.classList.remove('hidden');
-        sleepingCountEl.textContent = `${sleepingNList.length}人`;
-        sleepingListEl.innerHTML = sleepingNList.length
-          ? sleepingNList.map(p => renderPersonCardHTML(p, 'indigo', selectedDateStr, false)).join('')
-          : '<div style="grid-column:1/-1;text-align:center;color:#94a3b8;padding:6px;">當日無昨夜開工之夜更（N）人員</div>';
+        sleepingCountEl.textContent = todayCellNCount + '人';
+        sleepingListEl.innerHTML = todayCellNStaff.length
+          ? todayCellNStaff.map(p => renderPersonCardHTML(p, 'indigo', dateStr, false, false)).join('')
+          : '<div style="grid-column:1/-1;text-align:center;color:#94a3b8;padding:6px;">當日無 N 更人員</div>';
       } else {
         sleepingCard.classList.add('hidden');
       }
 
-      const curTitle = document.getElementById('current-shift-title');
-      const curCount = document.getElementById('current-shift-count');
-      const curWarn = document.getElementById('current-shift-warn');
-      const curTag = document.getElementById('current-shift-tag');
-      const curListEl = document.getElementById('current-shift-list');
+      document.getElementById('current-shift-list').innerHTML = leftList.length
+        ? leftList.map(p => renderPersonCardHTML(p, leftBadge, leftTargetDate, leftIsTonightNight, p.isDisabledEmpty)).join('')
+        : '<div style="text-align:center;color:#94a3b8;padding:10px;">無當值人員</div>';
 
-      const nextTitle = document.getElementById('next-shift-title');
-      const nextCount = document.getElementById('next-shift-count');
-      const nextWarn = document.getElementById('next-shift-warn');
-      const nextTag = document.getElementById('next-shift-tag');
-      const nextListEl = document.getElementById('next-shift-list');
+      document.getElementById('next-shift-list').innerHTML = rightList.length
+        ? rightList.map(p => renderPersonCardHTML(p, rightBadge, rightTargetDate, rightIsTonightNight, p.isDisabledEmpty)).join('')
+        : '<div style="text-align:center;color:#94a3b8;padding:10px;">無下一更人員</div>';
 
-      const midCard = document.getElementById('mid-shift-card');
+      document.getElementById('mid-shift-list').innerHTML = midStaff.length
+        ? midStaff.map(p => renderPersonCardHTML(p, 'cyan', dateStr, false, false)).join('')
+        : '<div style="grid-column:1/-1;text-align:center;color:#94a3b8;padding:6px;">無中更人員</div>';
 
-      let activeWorkingStaff = [];
+      renderMedicalStaffDutyCard(dateStr, slot);
 
-      if (slot === 'A') {
-        curTitle.textContent = 'A Duty';
-        curCount.textContent = `${aList.length}人`;
-        curWarn.classList.toggle('hidden', aList.length === 4);
-        curWarn.textContent = aList.length !== 4 ? `應為4人` : '';
-        curTag.textContent = 'A Duty';
-        curListEl.innerHTML = padDutyCardListWithEmptySlots(
-          aList.map(p => renderPersonCardHTML(p, 'teal', selectedDateStr, false)).join(''),
-          aList.length,
-          4
-        );
+      const seenNames = new Set();
+      const activeWorkingStaff = [];
+      [
+        ...(slot === 'A' ? todayCellNStaff.map(p => ({ ...p, targetDate: dateStr, isTonightNight: false })) : []),
+        ...leftList.filter(p => !p.isDisabledEmpty).map(p => ({ ...p, targetDate: leftTargetDate, isTonightNight: leftIsTonightNight })),
+        ...midStaff.map(p => ({ ...p, targetDate: dateStr, isTonightNight: false })),
+        ...rightList.filter(p => !p.isDisabledEmpty).map(p => ({ ...p, targetDate: rightTargetDate, isTonightNight: rightIsTonightNight }))
+      ].forEach(p => {
+        if (!seenNames.has(p.name)) {
+          seenNames.add(p.name);
+          activeWorkingStaff.push(p);
+        }
+      });
 
-        nextTitle.textContent = 'P Duty';
-        nextCount.textContent = `${pList.length}人`;
-        nextWarn.classList.toggle('hidden', pList.length === 4);
-        nextWarn.textContent = pList.length !== 4 ? `應為4人` : '';
-        nextTag.textContent = 'P Duty';
-        nextListEl.innerHTML = padDutyCardListWithEmptySlots(
-          pList.map(p => renderPersonCardHTML(p, '', selectedDateStr, false)).join(''),
-          pList.length,
-          4
-        );
-
-        midCard.classList.remove('hidden');
-        document.getElementById('mid-shift-count').textContent = `${midList.length}人`;
-        document.getElementById('mid-shift-list').innerHTML = midList.length
-          ? midList.map(p => renderPersonCardHTML(p, 'cyan', selectedDateStr, false)).join('')
-          : '<div style="grid-column:1/-1;text-align:center;color:#94a3b8;padding:8px;">當日無中更人員</div>';
-
-        activeWorkingStaff = [...aList, ...midList];
-      } else if (slot === 'P') {
-        curTitle.textContent = 'P Duty';
-        curCount.textContent = `${pList.length}人`;
-        curWarn.classList.toggle('hidden', pList.length === 4);
-        curWarn.textContent = pList.length !== 4 ? `應為4人` : '';
-        curTag.textContent = 'P Duty';
-        curListEl.innerHTML = padDutyCardListWithEmptySlots(
-          pList.map(p => renderPersonCardHTML(p, 'teal', selectedDateStr, false)).join(''),
-          pList.length,
-          4
-        );
-
-        nextTitle.textContent = 'N Duty';
-        nextCount.textContent = `${sortedTonightNightList.length}人`;
-        nextWarn.classList.toggle('hidden', sortedTonightNightList.length === 2);
-        nextWarn.textContent = sortedTonightNightList.length !== 2 ? `應為2人` : '';
-        nextTag.textContent = '今夜開工(明日格N)';
-        nextListEl.innerHTML = padDutyCardListWithEmptySlots(
-          sortedTonightNightList.map(p => renderPersonCardHTML(p, 'indigo', nextDateStr, true, selectedDateStr)).join(''),
-          sortedTonightNightList.length,
-          2
-        );
-
-        midCard.classList.remove('hidden');
-        document.getElementById('mid-shift-count').textContent = `${midList.length}人`;
-        document.getElementById('mid-shift-list').innerHTML = midList.length
-          ? midList.map(p => renderPersonCardHTML(p, 'cyan', selectedDateStr, false)).join('')
-          : '<div style="grid-column:1/-1;text-align:center;color:#94a3b8;padding:8px;">當日無中更人員</div>';
-
-        activeWorkingStaff = [...pList, ...midList];
-      } else {
-        const now = new Date();
-        const isBefore7AM = (selectedDateStr === getTodayLocalStr() && now.getHours() * 60 + now.getMinutes() < 420);
-        const activeNList = isBefore7AM ? sleepingNList : sortedTonightNightList;
-        const activeNDate = isBefore7AM ? selectedDateStr : nextDateStr;
-        const followingAList = isBefore7AM ? aList : sortedNextDayAList;
-        const followingADate = isBefore7AM ? selectedDateStr : nextDateStr;
-
-        curTitle.textContent = 'N Duty';
-        curCount.textContent = `${activeNList.length}人`;
-        curWarn.classList.toggle('hidden', activeNList.length === 2);
-        curWarn.textContent = activeNList.length !== 2 ? `應為2人` : '';
-        curTag.textContent = isBefore7AM ? '當朝07:18放工(今日格N)' : '今夜22:30開工(明日格N)';
-        curListEl.innerHTML = padDutyCardListWithEmptySlots(
-          activeNList.map(p => renderPersonCardHTML(p, 'indigo', activeNDate, !isBefore7AM, selectedDateStr)).join(''),
-          activeNList.length,
-          2
-        );
-
-        nextTitle.textContent = isBefore7AM ? '今早 A Duty' : '明早 A Duty';
-        nextCount.textContent = `${followingAList.length}人`;
-        nextWarn.classList.toggle('hidden', followingAList.length === 4);
-        nextWarn.textContent = followingAList.length !== 4 ? `應為4人` : '';
-        nextTag.textContent = isBefore7AM ? '今早 07:00 接更' : '明早 07:00 接更';
-        nextListEl.innerHTML = padDutyCardListWithEmptySlots(
-          followingAList.map(p => renderPersonCardHTML(p, 'teal', followingADate, false)).join(''),
-          followingAList.length,
-          4
-        );
-
-        midCard.classList.add('hidden');
-        activeWorkingStaff = [...activeNList];
-      }
-
-      renderMedDutySection(selectedDateStr, slot);
+      const allDayStaffPool = allTodayStaff.map(p => ({
+        ...p,
+        targetDate: dateStr,
+        isTonightNight: false
+      }));
 
       latestOnDutyDetailContext = {
         activeWorkingStaff,
         allDayStaffPool,
-        baseDateStr: selectedDateStr
+        baseDateStr: dateStr
       };
-
-      const modalEl = document.getElementById('duty-detail-two-thirds-modal');
-      if (modalEl && !modalEl.classList.contains('hidden')) {
-        renderDutyScheduleDetail(activeWorkingStaff, allDayStaffPool, selectedDateStr);
-      }
     }
 
-    function openStaffDetailModal(staffName) {
+    function openStaffDutyDetailModal(staffName) {
       appState.highlightedStaff = staffName;
       appState.next7ShowAllStaff = false;
       appState.editingWorkBriefPostKey = '';
       renderTodayView();
 
-      const modal = document.getElementById('duty-detail-two-thirds-modal');
-      const titleEl = document.getElementById('duty-detail-modal-title');
-      if (titleEl) {
-        titleEl.textContent = `👤 ${staffName} · 更期、食飯、交接與未來 7 日更期`;
-      }
-      renderDutyScheduleDetail(
-        latestOnDutyDetailContext.activeWorkingStaff,
-        latestOnDutyDetailContext.allDayStaffPool,
-        latestOnDutyDetailContext.baseDateStr
-      );
-      if (modal) modal.classList.remove('hidden');
+      const { activeWorkingStaff, allDayStaffPool, baseDateStr } = latestOnDutyDetailContext;
+      const existsInActive = activeWorkingStaff.some(p => p.name === staffName);
+      const sourcePool = existsInActive ? activeWorkingStaff : allDayStaffPool;
+
+      renderDutyScheduleDetails(sourcePool, baseDateStr, staffName);
+      document.getElementById('duty-detail-two-thirds-modal').classList.remove('hidden');
     }
 
     function closeDutyDetailTwoThirdsModal() {
-      const modal = document.getElementById('duty-detail-two-thirds-modal');
-      if (modal) modal.classList.add('hidden');
+      document.getElementById('duty-detail-two-thirds-modal').classList.add('hidden');
       appState.editingWorkBriefPostKey = '';
+      if (appState.highlightedStaff) {
+        appState.highlightedStaff = '';
+        renderTodayView();
+      }
     }
 
     function showAllStaffInDetailModal() {
@@ -4486,381 +4304,515 @@
       appState.next7ShowAllStaff = true;
       appState.editingWorkBriefPostKey = '';
       renderTodayView();
-
-      const titleEl = document.getElementById('duty-detail-modal-title');
-      if (titleEl) {
-        titleEl.textContent = `👥 全更同事 · 更期、食飯、交接與未來 7 日更期`;
-      }
-      renderDutyScheduleDetail(
-        latestOnDutyDetailContext.activeWorkingStaff,
-        latestOnDutyDetailContext.allDayStaffPool,
-        latestOnDutyDetailContext.baseDateStr
-      );
+      const { activeWorkingStaff, baseDateStr } = latestOnDutyDetailContext;
+      renderDutyScheduleDetails(activeWorkingStaff, baseDateStr, '');
     }
 
     function toggleNext7MatrixViewInModal() {
       appState.showNext7AsMatrix = !appState.showNext7AsMatrix;
-      renderDutyScheduleDetail(
-        latestOnDutyDetailContext.activeWorkingStaff,
-        latestOnDutyDetailContext.allDayStaffPool,
-        latestOnDutyDetailContext.baseDateStr
-      );
+      const { activeWorkingStaff, allDayStaffPool, baseDateStr } = latestOnDutyDetailContext;
+      const targetName = appState.highlightedStaff;
+      const existsInActive = activeWorkingStaff.some(p => p.name === targetName);
+      const sourcePool = (targetName && !existsInActive) ? allDayStaffPool : activeWorkingStaff;
+      renderDutyScheduleDetails(sourcePool, baseDateStr, targetName);
     }
 
-    function startEditPostWorkBrief(postKey) {
-      appState.editingWorkBriefPostKey = postKey;
-      renderDutyScheduleDetail(
-        latestOnDutyDetailContext.activeWorkingStaff,
-        latestOnDutyDetailContext.allDayStaffPool,
-        latestOnDutyDetailContext.baseDateStr
-      );
-      setTimeout(() => {
-        const ta = document.getElementById('post-work-brief-fullpage-textarea');
-        if (ta) {
-          ta.focus();
-          ta.setSelectionRange(ta.value.length, ta.value.length);
+    function getShiftCatOrder(code) {
+      if (isMorningACode(code)) return 1;
+      if (isMidShiftCode(code)) return 2;
+      if (isAfternoonPCode(code)) return 3;
+      if (isNightNCode(code)) return 4;
+      return 5;
+    }
+
+    function getSameShiftSwapCandidates(staffName, code, dateStr) {
+      const targetCat = getShiftCatOrder(code);
+      if (targetCat > 4) return [];
+      const mondayStr = getMondayOfDate(dateStr);
+      const weekObj = appState.weeks[mondayStr];
+      if (!weekObj || !Array.isArray(weekObj.rows)) return [];
+      const d = parseLocalDate(dateStr);
+      const dayIdx = (d.getDay() + 6) % 7;
+
+      const candidates = [];
+      weekObj.rows.forEach((r, idx) => {
+        const name = (r.name || '').trim();
+        if (!name || name === staffName) return;
+        const rawCode = sanitizeTwoLetterDutyCode(r.duties[dayIdx] || '');
+        if (!rawCode || hasSquareBrackets(rawCode) || isLeaveOrOffCode(rawCode)) return;
+        const effInfo = getEffectiveDutyWithPuSlSub(dateStr, name);
+        const effCode = effInfo.code;
+        if (getShiftCatOrder(effCode) !== targetCat) return;
+        const mealInfo = getEffectiveMealInfo(name, effCode, dateStr);
+        candidates.push({
+          row: r.row || idx + 1,
+          name,
+          code: effCode,
+          mealText: mealInfo.mealText,
+          mealStart: mealInfo.mealStart,
+          mealStartMin: mealInfo.mealStartMin,
+          mealEndMin: mealInfo.mealEndMin
+        });
+      });
+      return candidates;
+    }
+
+    function swapMealTimesBetweenTwoStaff(dateStr, staffAName, staffBName) {
+      const codeA = getEffectiveDutyWithPuSlSub(dateStr, staffAName).code;
+      const codeB = getEffectiveDutyWithPuSlSub(dateStr, staffBName).code;
+      if (!codeA || !codeB) return;
+
+      const mealA = getEffectiveMealInfo(staffAName, codeA, dateStr);
+      const mealB = getEffectiveMealInfo(staffBName, codeB, dateStr);
+
+      if (!appState.mealSwapsByDate[dateStr]) appState.mealSwapsByDate[dateStr] = {};
+
+      appState.mealSwapsByDate[dateStr][staffAName] = {
+        partner: staffBName,
+        partnerCode: codeB,
+        mealStart: mealB.mealStart,
+        mealStartMin: mealB.mealStartMin,
+        mealEndMin: mealB.mealEndMin,
+        mealText: `${mealB.mealText} (與${staffBName}互調)`,
+        origMealStartMin: mealA.origMealStartMin,
+        origMealEndMin: mealA.origMealEndMin
+      };
+
+      appState.mealSwapsByDate[dateStr][staffBName] = {
+        partner: staffAName,
+        partnerCode: codeA,
+        mealStart: mealA.mealStart,
+        mealStartMin: mealA.mealStartMin,
+        mealEndMin: mealA.mealEndMin,
+        mealText: `${mealA.mealText} (與${staffAName}互調)`,
+        origMealStartMin: mealB.origMealStartMin,
+        origMealEndMin: mealB.origMealEndMin
+      };
+
+      saveMealSwaps();
+      closeMealSwapModal();
+      renderTodayView();
+
+      const { activeWorkingStaff, allDayStaffPool, baseDateStr } = latestOnDutyDetailContext;
+      const targetName = appState.highlightedStaff;
+      const existsInActive = activeWorkingStaff.some(p => p.name === targetName);
+      const sourcePool = (targetName && !existsInActive) ? allDayStaffPool : activeWorkingStaff;
+      renderDutyScheduleDetails(sourcePool, baseDateStr, targetName);
+    }
+
+    function resetMealSwapForStaff(dateStr, staffName) {
+      const daySwaps = appState.mealSwapsByDate[dateStr];
+      if (!daySwaps || !daySwaps[staffName]) return;
+      const partnerName = daySwaps[staffName].partner;
+      delete daySwaps[staffName];
+      if (partnerName && daySwaps[partnerName]) {
+        delete daySwaps[partnerName];
+      }
+      if (Object.keys(daySwaps).length === 0) {
+        delete appState.mealSwapsByDate[dateStr];
+      }
+      saveMealSwaps();
+      renderTodayView();
+
+      const { activeWorkingStaff, allDayStaffPool, baseDateStr } = latestOnDutyDetailContext;
+      const targetName = appState.highlightedStaff;
+      const existsInActive = activeWorkingStaff.some(p => p.name === targetName);
+      const sourcePool = (targetName && !existsInActive) ? allDayStaffPool : activeWorkingStaff;
+      renderDutyScheduleDetails(sourcePool, baseDateStr, targetName);
+    }
+
+    function openMealSwapModal(staffName, code, dateStr) {
+      const candidates = getSameShiftSwapCandidates(staffName, code, dateStr);
+      const myMeal = getEffectiveMealInfo(staffName, code, dateStr);
+      document.getElementById('meal-swap-modal-title').textContent = `⇄ 互調食飯時間（${staffName}）`;
+      document.getElementById('meal-swap-modal-desc').textContent = `${staffName}（${code}）目前食飯：${myMeal.mealText}。請選擇同更期同事互調食飯時間：`;
+
+      const listEl = document.getElementById('meal-swap-candidates-list');
+      if (!candidates.length) {
+        listEl.innerHTML = `<div style="text-align:center;color:#94a3b8;padding:12px;">同更期暫無其他可互調食飯的同事</div>`;
+      } else {
+        listEl.innerHTML = candidates.map(c => `
+          <div class="toolbar sub-box" style="padding:7px 10px;background:#f8fafc;">
+            <div>
+              <strong style="color:#0f172a;">${c.row}. ${c.name}</strong>
+              <span class="code-badge teal duty-font" style="margin-left:4px;">${c.code}</span>
+              <div style="font-size:11px;color:#b45309;font-weight:700;margin-top:2px;">食飯時間：${c.mealText}</div>
+            </div>
+            <button onclick="swapMealTimesBetweenTwoStaff('${dateStr}', '${staffName}', '${c.name}')" class="btn-sm btn-teal">選擇互調</button>
+          </div>
+        `).join('');
+      }
+      document.getElementById('meal-swap-modal').classList.remove('hidden');
+    }
+
+    function closeMealSwapModal() {
+      document.getElementById('meal-swap-modal').classList.add('hidden');
+    }
+
+    function getDutyFromWeeksOrPredict(staffName, targetDateStr) {
+      const cleanTargetName = normalizeStaffNameForMatch(staffName);
+      const monday = getMondayOfDate(targetDateStr);
+      const d = parseLocalDate(targetDateStr);
+      const dayIdx = (d.getDay() + 6) % 7;
+
+      const weekObj = appState.weeks[monday];
+      if (weekObj && Array.isArray(weekObj.rows)) {
+        const found = weekObj.rows.find(r => normalizeStaffNameForMatch(r.name) === cleanTargetName);
+        if (found) {
+          const eff = getEffectiveDutyWithPuSlSub(targetDateStr, cleanTargetName);
+          return eff.code || sanitizeTwoLetterDutyCode(found.duties[dayIdx] || '');
         }
-      }, 30);
+      }
+
+      const alOverride = getAnnualLeaveOverrideDutyForStaff(cleanTargetName, targetDateStr);
+      if (alOverride) return alOverride;
+
+      const expectedRoster = getExpectedRosterForWeek(monday);
+      const expectedIdx = expectedRoster.findIndex(r => normalizeStaffNameForMatch(r.name) === cleanTargetName);
+      if (expectedIdx >= 0 && appState.patternSample[expectedIdx]) {
+        return sanitizeTwoLetterDutyCode(appState.patternSample[expectedIdx].days[dayIdx] || '');
+      }
+      return '';
     }
 
-    function cancelEditPostWorkBrief() {
-      appState.editingWorkBriefPostKey = '';
-      renderDutyScheduleDetail(
-        latestOnDutyDetailContext.activeWorkingStaff,
-        latestOnDutyDetailContext.allDayStaffPool,
-        latestOnDutyDetailContext.baseDateStr
-      );
-    }
-
-    function savePostWorkBrief(postKey) {
-      const ta = document.getElementById('post-work-brief-fullpage-textarea');
-      if (!ta) return;
-      appState.postWorkBriefs[postKey] = ta.value;
-      savePostWorkBriefs();
-      appState.editingWorkBriefPostKey = '';
-      renderDutyScheduleDetail(
-        latestOnDutyDetailContext.activeWorkingStaff,
-        latestOnDutyDetailContext.allDayStaffPool,
-        latestOnDutyDetailContext.baseDateStr
-      );
-    }
-
-    function getStaffNext7DaysDuties(staffName, startDateStr) {
-      const result = [];
-      const wDays = ['日', '一', '二', '三', '四', '五', '六'];
-      for (let i = 0; i < 7; i++) {
-        const dStr = addDaysToDateStr(startDateStr, i);
-        const dObj = parseLocalDate(dStr);
-        const monStr = getMondayOfDate(dStr);
-        const dayIdx = (dObj.getDay() + 6) % 7;
-        const weekObj = appState.weeks[monStr];
-        let code = '';
-        if (weekObj && Array.isArray(weekObj.rows)) {
-          const found = weekObj.rows.find(r => (r.name || '').trim() === staffName);
-          if (found) {
-            code = getEffectiveDutyWithPuSlSub(dStr, staffName).code;
-          }
-        }
-        if (!code) {
-          code = predictStaffDutyOnDate(staffName, dStr).code;
-        }
-        result.push({
-          dateStr: dStr,
-          ddmm: `${String(dObj.getDate()).padStart(2, '0')}/${String(dObj.getMonth() + 1).padStart(2, '0')}`,
-          wd: wDays[dObj.getDay()],
+    function buildNext7DaysForStaff(staffName, baseDateStr) {
+      const wShort = ['日', '一', '二', '三', '四', '五', '六'];
+      const arr = [];
+      for (let i = 1; i <= 7; i++) {
+        const dtStr = addDaysToDateStr(baseDateStr, i);
+        const dtObj = parseLocalDate(dtStr);
+        const code = getDutyFromWeeksOrPredict(staffName, dtStr);
+        arr.push({
+          dateStr: dtStr,
+          mmdd: `${dtObj.getMonth() + 1}/${dtObj.getDate()}`,
+          wDay: wShort[dtObj.getDay()],
           code: code || '-'
         });
       }
-      return result;
+      return arr;
     }
 
-    function renderDutyScheduleDetail(workingList, allDayStaffPool, selectedDateStr) {
+    function getPostWorkBriefKey(code) {
+      return normalizeDutyCode(code) || unwrapBracketDuty(code).trim();
+    }
+
+    function getPostWorkBriefText(postKey) {
+      if (!postKey) return '暫無此崗位工作簡介。';
+      const val = appState.postWorkBriefs[postKey];
+      if (typeof val === 'string' && val.trim().length > 0) return val;
+      return '暫無此崗位工作簡介，點擊此卡片即可新增工作內容。';
+    }
+
+    function toggleEditWorkBriefFullPage(postKey) {
+      appState.editingWorkBriefPostKey = (appState.editingWorkBriefPostKey === postKey) ? '' : postKey;
+      const { activeWorkingStaff, allDayStaffPool, baseDateStr } = latestOnDutyDetailContext;
+      const targetName = appState.highlightedStaff;
+      const existsInActive = activeWorkingStaff.some(p => p.name === targetName);
+      const sourcePool = (targetName && !existsInActive) ? allDayStaffPool : activeWorkingStaff;
+      renderDutyScheduleDetails(sourcePool, baseDateStr, targetName);
+    }
+
+    function saveWorkBriefFullPage(postKey) {
+      const textareaEl = document.getElementById('work-brief-fullpage-textarea');
+      if (!textareaEl) return;
+      appState.postWorkBriefs[postKey] = textareaEl.value;
+      appState.editingWorkBriefPostKey = '';
+      savePostWorkBriefs();
+      const { activeWorkingStaff, allDayStaffPool, baseDateStr } = latestOnDutyDetailContext;
+      const targetName = appState.highlightedStaff;
+      const existsInActive = activeWorkingStaff.some(p => p.name === targetName);
+      const sourcePool = (targetName && !existsInActive) ? allDayStaffPool : activeWorkingStaff;
+      renderDutyScheduleDetails(sourcePool, baseDateStr, targetName);
+    }
+
+    function renderBottomFullPageWorkBriefCard(postKey, codeDisplay) {
+      const isEditing = (appState.editingWorkBriefPostKey === postKey);
+      const briefText = getPostWorkBriefText(postKey);
+      const rawTextForEdit = typeof appState.postWorkBriefs[postKey] === 'string' ? appState.postWorkBriefs[postKey] : '';
+
+      if (isEditing) {
+        return `
+          <div class="post-brief-fullpage-card">
+            <div class="toolbar">
+              <strong style="color:#115e59;font-size:13px;">📝 編輯【${codeDisplay}】整頁工作簡介</strong>
+              <div class="flex-row">
+                <button type="button" onclick="saveWorkBriefFullPage('${postKey}')" class="btn-sm btn-emerald" style="padding:4px 10px;">💾 儲存</button>
+                <button type="button" onclick="toggleEditWorkBriefFullPage('${postKey}')" class="btn-sm" style="padding:4px 8px;">取消</button>
+              </div>
+            </div>
+            <textarea id="work-brief-fullpage-textarea" class="post-brief-fullpage-editor" placeholder="輸入此崗位詳細工作流程、交接及注意事項...">${rawTextForEdit}</textarea>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="post-brief-fullpage-card">
+          <div class="toolbar">
+            <strong style="color:#115e59;font-size:13px;">📋 【${codeDisplay}】工作簡介（整頁檢視）</strong>
+            <button type="button" onclick="toggleEditWorkBriefFullPage('${postKey}')" class="btn-sm btn-teal" style="font-size:11px;padding:3px 9px;">✏️ 修改內容</button>
+          </div>
+          <div class="post-brief-fullpage-viewer" onclick="toggleEditWorkBriefFullPage('${postKey}')" title="點擊卡片可直接修改內容">${briefText}</div>
+        </div>
+      `;
+    }
+
+    function renderDutyScheduleDetails(activeStaff, baseDateStr, filterStaffName = '') {
       const container = document.getElementById('duty-schedule-detail-list');
-      const subtitleEl = document.getElementById('duty-detail-modal-subtitle');
       const toggleBtn = document.getElementById('btn-modal-toggle-next7-matrix');
       const showAllBtn = document.getElementById('btn-modal-show-all-staff');
-      if (!container) return;
+      const modalTitleEl = document.getElementById('duty-detail-modal-title');
+      const modalSubEl = document.getElementById('duty-detail-modal-subtitle');
 
-      const sortedList = sortStaffByShiftCategoryAndName(workingList);
-      let displayList = sortedList;
+      const staffToRender = filterStaffName
+        ? activeStaff.filter(p => p.name === filterStaffName)
+        : activeStaff;
 
-      if (appState.highlightedStaff && !appState.next7ShowAllStaff) {
-        let filtered = sortedList.filter(p => p.name === appState.highlightedStaff);
-        if (!filtered.length && Array.isArray(allDayStaffPool)) {
-          filtered = allDayStaffPool.filter(p => p.name === appState.highlightedStaff);
-        }
-        if (!filtered.length) {
-          const rawCode = getEffectiveDutyWithPuSlSub(selectedDateStr, appState.highlightedStaff).code || predictStaffDutyOnDate(appState.highlightedStaff, selectedDateStr).code;
-          filtered = [{
-            row: '-',
-            name: appState.highlightedStaff,
-            code: rawCode || '-',
-            puSubNote: getPuSubNoteForDate(selectedDateStr, appState.highlightedStaff),
-            sheetDateStr: selectedDateStr,
-            isTonightNextNight: false
-          }];
-        }
-        displayList = filtered;
-        if (showAllBtn) showAllBtn.classList.remove('hidden');
-        if (subtitleEl) subtitleEl.textContent = `已篩選「${appState.highlightedStaff}」的更期與工作簡介`;
-      } else {
-        if (showAllBtn) showAllBtn.classList.add('hidden');
-        if (subtitleEl) subtitleEl.textContent = `顯示本更期全部 ${displayList.length} 位當值同事明細`;
+      if (modalTitleEl) {
+        modalTitleEl.textContent = filterStaffName
+          ? `👤 ${filterStaffName} · 當日更期與工作簡介`
+          : `更期、食飯、交接與未來 7 日更期`;
+      }
+      if (modalSubEl) {
+        modalSubEl.textContent = filterStaffName
+          ? `日期：${baseDateStr}（工作簡介已置於最底整頁顯示）`
+          : `當日返放工、食飯、交接與未來 7 日更期`;
+      }
+      if (showAllBtn) {
+        showAllBtn.classList.toggle('hidden', !filterStaffName);
       }
 
       if (toggleBtn) {
-        toggleBtn.textContent = appState.showNext7AsMatrix ? '🃏 卡片顯示' : '📋 列表顯示';
+        if (filterStaffName) {
+          toggleBtn.classList.add('hidden');
+        } else {
+          toggleBtn.classList.remove('hidden');
+          toggleBtn.textContent = appState.showNext7AsMatrix ? '📋 切換為個人卡片' : '📋 列表顯示';
+        }
       }
 
-      if (!displayList.length) {
-        container.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:12px;">此時段暫無當值人員</div>';
+      if (!staffToRender.length) {
+        container.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:12px;">尚無更期資料</div>';
         return;
       }
 
-      if (appState.showNext7AsMatrix && displayList.length > 1) {
-        const sample7 = getStaffNext7DaysDuties(displayList[0].name, selectedDateStr);
-        const headerCols = sample7.map((d, idx) => `
-          <th style="${idx === 0 ? 'background:#0f766e;color:#fff;' : ''}">
-            <div>${d.ddmm}</div>
-            <div style="font-size:9px;opacity:0.85;">(${d.wd})</div>
-          </th>
-        `).join('');
+      if (appState.showNext7AsMatrix && !filterStaffName) {
+        const wShort = ['日', '一', '二', '三', '四', '五', '六'];
+        const next7Headers = [];
+        for (let i = 1; i <= 7; i++) {
+          const dtStr = addDaysToDateStr(baseDateStr, i);
+          const dtObj = parseLocalDate(dtStr);
+          next7Headers.push({
+            dateStr: dtStr,
+            label: `${dtObj.getMonth() + 1}/${dtObj.getDate()}<br>(${wShort[dtObj.getDay()]})`
+          });
+        }
 
-        const rowsHtml = displayList.map(p => {
-          const next7 = getStaffNext7DaysDuties(p.name, selectedDateStr);
-          const isHl = (appState.highlightedStaff === p.name);
-          const cellsHtml = next7.map((d, idx) => `
-            <td class="duty-font" style="${idx === 0 ? 'background:#ecfdf5;' : ''}">
-              <span class="cell-pill ${getCellStyleClass(d.code)}">${d.code}</span>
-            </td>
-          `).join('');
-          return `
-            <tr style="${isHl ? 'background:#fffbeb;' : ''}">
-              <td style="font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:4px 2px;">${p.name}</td>
-              ${cellsHtml}
-            </tr>
-          `;
-        }).join('');
+        const mondayStr = getMondayOfDate(baseDateStr);
+        const weekObj = appState.weeks[mondayStr];
+        const all21Rows = weekObj && Array.isArray(weekObj.rows)
+          ? weekObj.rows.map((r, idx) => {
+              const eff = getEffectiveDutyWithPuSlSub(baseDateStr, r.name);
+              return { row: r.row || idx + 1, name: r.name, todayCode: eff.code || '' };
+            }).filter(x => x.name)
+          : staffToRender.map(p => ({ row: p.row, name: p.name, todayCode: p.code }));
 
-        container.innerHTML = `
-          <div style="border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;">
+        const activeNamesSet = new Set(staffToRender.map(p => p.name));
+        const matrixStaffList = appState.next7ShowAllStaff
+          ? all21Rows
+          : all21Rows.filter(p => activeNamesSet.has(p.name));
+
+        const scopeToggleHtml = `
+          <div class="toolbar" style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:6px;padding:5px 8px;margin-bottom:4px;">
+            <span style="font-size:11px;font-weight:700;color:#115e59;">
+              ${appState.next7ShowAllStaff ? '目前顯示：全隊 21 人未來 7 日更表' : '目前顯示：當值同事未來 7 日更表'}
+            </span>
+            <button onclick="appState.next7ShowAllStaff = !appState.next7ShowAllStaff; renderDutyScheduleDetails(latestOnDutyDetailContext.activeWorkingStaff, '${baseDateStr}', '');" class="btn-sm btn-teal" style="font-size:10.5px;padding:2px 8px;">
+              ${appState.next7ShowAllStaff ? '僅看當值同事' : '顯示全隊 21 人'}
+            </button>
+          </div>
+        `;
+
+        container.innerHTML = scopeToggleHtml + `
+          <div class="table-wrap" style="border:1px solid #cbd5e1;border-radius:8px;">
             <table class="next7-matrix-tbl">
               <thead>
                 <tr>
+                  <th style="width:24px;">#</th>
                   <th style="width:52px;">姓名</th>
-                  ${headerCols}
+                  ${next7Headers.map(h => `<th>${h.label}</th>`).join('')}
                 </tr>
               </thead>
-              <tbody>${rowsHtml}</tbody>
+              <tbody>
+                ${matrixStaffList.map(p => {
+                  const isHl = (appState.highlightedStaff === p.name);
+                  const rowCells = next7Headers.map(h => {
+                    const code = getDutyFromWeeksOrPredict(p.name, h.dateStr);
+                    return `<td class="duty-font"><span class="cell-pill ${getDutyBadgeClass(code)}">${code || '-'}</span></td>`;
+                  }).join('');
+                  const waNameLink = renderWhatsAppStaffLinkHtml(p.name, {
+                    title: `點擊開啟 ${p.name} 的 WhatsApp`
+                  });
+                  return `
+                    <tr style="${isHl ? 'background:#fffbeb;' : ''}">
+                      <td style="color:#64748b;font-weight:700;">${p.row}</td>
+                      <td style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${waNameLink}</td>
+                      ${rowCells}
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
             </table>
           </div>
         `;
         return;
       }
 
-      container.innerHTML = displayList.map(p => {
-        const sheetDate = p.sheetDateStr || selectedDateStr;
-        const isTonight = Boolean(p.isTonightNextNight);
-        const info = getShiftTimeByCode(p.code, isTonight);
-        const norm = normalizeDutyCode(p.code);
-        const spec = DUTY_SPEC_MAP[norm] || { takeOverFromCodes: [], handoverToCodes: [] };
-        const effectiveMeal = getEffectiveMealInfo(p.name, p.code, sheetDate);
-        const liveSt = evaluateStaffLiveStatus(p.name, p.code, sheetDate, isTonight, p.puSubNote || '');
+      const sorted = [...staffToRender].sort((a, b) => {
+        if (a.name === appState.highlightedStaff) return -1;
+        if (b.name === appState.highlightedStaff) return 1;
+        return getShiftCatOrder(a.code) - getShiftCatOrder(b.code) || a.row - b.row;
+      });
 
-        const prevRoster = isNightNCode(p.code)
-          ? (isTonight ? getShiftRosterByDate(selectedDateStr) : getShiftRosterByDate(addDaysToDateStr(sheetDate, -1)))
-          : allDayStaffPool;
-        const nextRoster = isNightNCode(p.code)
-          ? getShiftRosterByDate(sheetDate)
-          : (norm === 'Pa' || norm === 'Pe' || norm === 'Pu' || norm === 'Ec' || norm === 'Ed')
-            ? getEffectiveNightNStaffForDate(getNextDateStr(sheetDate))
-            : allDayStaffPool;
+      const cardsHtml = sorted.map(p => {
+        const effCode = p.code;
+        const staffDateStr = p.targetDate || baseDateStr;
+        const norm = normalizeDutyCode(effCode);
+        const spec = DUTY_SPEC_MAP[norm];
+        const mealInfo = getEffectiveMealInfo(p.name, effCode, staffDateStr);
+        const puSubNote = p.puSubFromStaff
+          ? `替 ${p.puSubFromStaff} (${p.puSubSlot || effCode})`
+          : (p.savedPuSubNote || '');
+        const status = evaluateStaffLiveStatus(p.name, effCode, staffDateStr, Boolean(p.isTonightNight), puSubNote);
 
-        const takeOverStaff = findMatchingStaffList(prevRoster, spec.takeOverFromCodes);
-        const handoverStaff = findMatchingStaffList(nextRoster, spec.handoverToCodes);
+        const isHl = (appState.highlightedStaff === p.name);
+        const isOffToday = isLeaveOrOffCode(effCode);
 
-        const takeOverText = takeOverStaff.length
-          ? takeOverStaff.map(x => `${x.name} (${x.code})`).join('、')
-          : (spec.takeOverFromCodes.length ? `${spec.takeOverFromCodes.join('/')} (待排)` : '無需接更');
-
-        const handoverText = handoverStaff.length
-          ? handoverStaff.map(x => `${x.name} (${x.code})`).join('、')
-          : (spec.handoverToCodes.length ? `${spec.handoverToCodes.join('/')} (待排)` : '無需交更');
-
-        const canSwapMeal = !isNightNCode(p.code) && !isLeaveOrOffCode(p.code);
-
-        const mealCardHtml = `
-          <div class="swap-meal-cards">
-            <div class="swap-meal-card">
-              <div style="min-width:0;">
-                <div style="font-size:10px;color:#92400e;font-weight:700;">🍽️ 食飯時間${effectiveMeal.isSwapped ? '（已互調）' : ''}</div>
-                <div class="duty-font" style="font-size:12px;color:#b45309;">${effectiveMeal.mealText}</div>
-              </div>
-              ${canSwapMeal ? `
-                <button type="button" onclick="openMealSwapModal('${p.name}', '${p.code}', '${sheetDate}')" class="btn-sm btn-amber" style="font-size:10px;padding:3px 6px;flex-shrink:0;">
-                  ⇄ 調飯
-                </button>
-              ` : ''}
-            </div>
-            <div class="sub-box" style="display:flex;flex-direction:column;justify-content:center;">
-              <div style="font-size:10px;color:#64748b;font-weight:700;">⏰ 返工 / 放工</div>
-              <div class="duty-font" style="font-size:12px;color:#0f172a;">${info.work}</div>
+        const next7 = buildNext7DaysForStaff(p.name, baseDateStr);
+        const next7Html = `
+          <div style="border-top:1px dashed #cbd5e1;padding-top:4px;">
+            <div style="font-size:10px;color:#64748b;font-weight:700;">未來 7 日更期（由 ${baseDateStr} 翌日起）：</div>
+            <div class="next7-strip">
+              ${next7.map(d => `
+                <div class="next7-pill">
+                  <div style="font-size:9px;color:#64748b;">${d.mmdd}(${d.wDay})</div>
+                  <div class="duty-font ${getDutyBadgeClass(d.code)}" style="font-size:11px;border-radius:3px;margin-top:1px;">${d.code}</div>
+                </div>
+              `).join('')}
             </div>
           </div>
         `;
 
-        const next7 = getStaffNext7DaysDuties(p.name, selectedDateStr);
-        const next7Html = next7.map((d, i) => `
-          <div class="next7-pill" style="${i === 0 ? 'border-color:#0d9488;background:#f0fdfa;' : ''}">
-            <div style="font-size:9px;color:#64748b;">${d.ddmm}(${d.wd})</div>
-            <div class="duty-font" style="font-size:11px;margin-top:1px;"><span class="cell-pill ${getCellStyleClass(d.code)}">${d.code}</span></div>
-          </div>
-        `).join('');
+        let statusTag = '';
+        if (!isOffToday) {
+          if (status.state === 'not-started') statusTag = `<span class="status-mini-pill not-started">未上班</span>`;
+          else if (status.state === 'meal') statusTag = `<span class="status-mini-pill meal">食飯中</span>`;
+          else if (status.state === 'off-work') statusTag = `<span class="status-mini-pill off-work">已放工</span>`;
+          else if (status.state === 'working') {
+            if (status.reliefLabel) statusTag += `<span class="status-mini-pill relief">${status.reliefLabel}</span>`;
+            if (status.zoneLabel) statusTag += `<span class="status-mini-pill zone">${status.zoneLabel}</span>`;
+          }
+        }
 
-        const postKey = norm || p.code;
-        const briefText = (appState.postWorkBriefs[postKey] !== undefined)
-          ? appState.postWorkBriefs[postKey]
-          : (DEFAULT_POST_WORK_BRIEFS[postKey] || '點擊下方文字可輸入此崗位之工作簡介...');
-        const isEditingThisBrief = (appState.editingWorkBriefPostKey === postKey);
+        const puSubBannerHtml = puSubNote
+          ? `<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:6px;padding:4px 7px;font-size:11px;color:#92400e;font-weight:700;">
+               🔄 <strong>後備補位紀錄：</strong>Pu ${puSubNote}
+             </div>`
+          : '';
 
-        const bottomFullPageBriefHtml = `
-          <div class="post-brief-fullpage-card">
-            <div class="toolbar">
-              <strong style="font-size:12.5px;color:#115e59;">📋 ${postKey} 崗位工作簡介（點擊內容直接編輯）</strong>
-              ${!isEditingThisBrief ? `
-                <button type="button" onclick="startEditPostWorkBrief('${postKey}')" class="btn-sm btn-teal" style="font-size:11px;padding:3px 9px;">✏️ 編輯</button>
-              ` : `
+        const datePrefixNote = isNightNCode(effCode)
+          ? `（${formatDateToDdMm(addDaysToDateStr(staffDateStr, -1))} 22:30 開工 → ${formatDateToDdMm(staffDateStr)} 07:18 放工）`
+          : (staffDateStr !== baseDateStr ? `（${formatDateToDdMm(staffDateStr)}）` : '');
+
+        const waTitleLink = renderWhatsAppStaffLinkHtml(p.name, {
+          title: `開啟 ${p.name} 的 WhatsApp`
+        });
+
+        if (isOffToday || !spec) {
+          return `
+            <div class="detail-item" style="${isHl ? 'border:2px solid #f59e0b;background:#fffbeb;' : ''}">
+              <div class="detail-top">
                 <div class="flex-row">
-                  <button type="button" onclick="savePostWorkBrief('${postKey}')" class="btn-sm btn-emerald" style="font-size:11px;padding:3px 9px;">💾 儲存</button>
-                  <button type="button" onclick="cancelEditPostWorkBrief()" class="btn-sm" style="font-size:11px;padding:3px 9px;">取消</button>
+                  <strong>${p.row}. ${waTitleLink}</strong>
+                  <span class="code-badge ${getDutyBadgeClass(effCode)} duty-font">${effCode || '休假'}</span>
+                  <span style="font-size:11px;color:#64748b;">${isOffToday ? '當日休假 / 假期' : '無固定更期時段'}</span>
                 </div>
-              `}
+              </div>
+              ${puSubBannerHtml}
+              ${next7Html}
             </div>
-            ${isEditingThisBrief ? `
-              <textarea id="post-work-brief-fullpage-textarea" class="post-brief-fullpage-editor" placeholder="輸入 ${postKey} 崗位工作簡介...">${briefText}</textarea>
-            ` : `
-              <div onclick="startEditPostWorkBrief('${postKey}')" class="post-brief-fullpage-viewer" title="點擊即可直接編輯此工作簡介">${briefText || '<span style="color:#94a3b8;">（尚無工作簡介，點擊此處輸入）</span>'}</div>
-            `}
+          `;
+        }
+
+        const takeOverNames = spec.takeOverFromCodes.length
+          ? activeStaff.filter(x => spec.takeOverFromCodes.includes(normalizeDutyCode(x.code))).map(x => `${x.name}(${x.code})`).join('、') || spec.takeOverFromCodes.join('/')
+          : '無（準時開工）';
+
+        const handoverNames = spec.handoverToCodes.length
+          ? activeStaff.filter(x => spec.handoverToCodes.includes(normalizeDutyCode(x.code))).map(x => `${x.name}(${x.code})`).join('、') || spec.handoverToCodes.join('/')
+          : '無（直接收更）';
+
+        const swapStatusBanner = mealInfo.isSwapped
+          ? `<div style="background:#fce7f3;border:1px solid #f9a8d4;border-radius:6px;padding:4px 7px;display:flex;align-items:center;justify-content:space-between;gap:4px;">
+               <span style="font-size:11px;color:#be185d;font-weight:700;">⇄ 已與 <strong>${mealInfo.swapPartner}</strong> 互調食飯（目前時段：${mealInfo.mealText}）</span>
+               <button onclick="resetMealSwapForStaff('${staffDateStr}', '${p.name}')" class="btn-sm btn-rose" style="font-size:10px;padding:2px 6px;">還原食飯</button>
+             </div>`
+          : '';
+
+        const alarmButtonsHtml = appState.hideAllAlarms ? '' : `
+          <div class="flex-row">
+            <button onclick="addQuickAlarm('${spec.workStart}', '${p.name}(${effCode})返工', '${staffDateStr}')" class="btn-sm btn-amber" style="font-size:11px;padding:2px 6px;">⏰ 返工 ${spec.workStart}</button>
+            <button onclick="addQuickAlarm('${mealInfo.mealStart}', '${p.name}(${effCode})食飯', '${staffDateStr}')" class="btn-sm btn-teal" style="font-size:11px;padding:2px 6px;">⏰ 食飯 ${mealInfo.mealStart}</button>
           </div>
         `;
 
         return `
-          <div class="detail-item" style="${appState.highlightedStaff === p.name ? 'border-color:#f59e0b;background:#fffbeb;' : ''}">
+          <div class="detail-item" style="${isHl ? 'border:2px solid #f59e0b;background:#fffbeb;' : ''}">
             <div class="detail-top">
-              <div>
-                <strong style="font-size:14px;">${p.name}</strong>
-                <span class="code-badge teal duty-font" style="margin-left:4px;">${p.code}</span>
-                ${p.puSubNote ? `<span class="status-mini-pill pu-sub-sl" style="margin-left:4px;">${p.puSubNote}</span>` : ''}
-                ${liveSt.zoneLabel ? `<span class="status-mini-pill zone" style="margin-left:4px;">📍 ${liveSt.zoneLabel}</span>` : ''}
-              </div>
               <div class="flex-row">
-                ${!appState.hideAllAlarms ? `<button onclick="addQuickAlarm('${info.mealStart}', '${p.name} (${p.code}) 食飯時間', '${sheetDate}')" class="btn-sm btn-amber" style="font-size:10px;padding:2px 6px;">⏰ 提醒食飯</button>` : ''}
-                <a href="${APPLY_SHIFT_FORM_URL}" target="_blank" rel="noopener noreferrer" class="btn-sm btn-blue" style="font-size:10px;padding:2px 6px;">📝 申請更期</a>
+                <strong>${p.row}. ${waTitleLink}</strong>
+                <span class="code-badge teal duty-font">${effCode}</span>
+                ${statusTag}
+                <span style="font-size:11px;color:#475569;">返放工：<strong>${spec.work}</strong>${datePrefixNote}</span>
+              </div>
+              ${alarmButtonsHtml}
+            </div>
+            ${puSubBannerHtml}
+            ${swapStatusBanner}
+            <div class="detail-subgrid">
+              <div class="sub-box"><strong>接手：</strong>${takeOverNames} ｜ <strong>交接：</strong>${handoverNames}</div>
+              <div class="sub-box" style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
+                <span><strong>食飯：</strong><span style="color:#b45309;font-weight:700;">${mealInfo.mealText}</span></span>
+                <button onclick="openMealSwapModal('${p.name}', '${effCode}', '${staffDateStr}')" class="btn-sm" style="background:#fef3c7;color:#92400e;border-color:#fcd34d;font-size:10.5px;padding:2px 7px;flex-shrink:0;">⇄ 互調食飯</button>
               </div>
             </div>
-
-            ${mealCardHtml}
-
-            <div class="detail-subgrid">
-              <div class="sub-box"><strong>⬅ 接更（上一更）：</strong><span style="color:#0369a1;font-weight:600;">${takeOverText}</span></div>
-              <div class="sub-box"><strong>➡ 交更（下一更）：</strong><span style="color:#0f766e;font-weight:600;">${handoverText}</span></div>
-            </div>
-
-            <div>
-              <div style="font-size:10px;color:#475569;font-weight:700;">📅 未來 7 日更期預覽：</div>
-              <div class="next7-strip">${next7Html}</div>
-            </div>
-
-            ${bottomFullPageBriefHtml}
+            ${next7Html}
           </div>
         `;
       }).join('');
-    }
 
-    function getCellStyleClass(code) {
-      if (isIncompleteSingleLetter(code)) return 'st-single-warn';
-      const c = unwrapBracketDuty(sanitizeTwoLetterDutyCode(code)).toUpperCase();
-      if (!c) return '';
-      if (c === 'AL') return 'st-al';
-      if (c === 'O' || c === 'WO' || c === 'OW' || c === 'SL' || c.startsWith('SL/')) return 'st-leave';
-      if (c === 'SH' || c === 'PH' || c.startsWith('SH/')) return 'st-sh';
-      if (c === '11-8' || c === '11/8' || c === '9-6' || c === '9/5') return 'st-mid';
-      if (c.startsWith('A')) return 'st-a';
-      if (c === 'PU') return 'st-p-pu-sub';
-      if (c.startsWith('P') || c.startsWith('E')) return 'st-p';
-      if (c.startsWith('N')) return 'st-n';
-      return '';
-    }
-
-    function isRowFullWeekAnnualLeave(dutiesArr) {
-      if (!Array.isArray(dutiesArr)) return false;
-      let alCount = 0;
-      for (let i = 0; i < 7; i++) {
-        const c = unwrapBracketDuty(sanitizeTwoLetterDutyCode(dutiesArr[i] || '')).toUpperCase();
-        if (c === 'AL') alCount++;
-      }
-      return alCount >= 5;
-    }
-
-    function selectWeek(mondayStr) {
-      if (appState.pendingRosterChanges.length > 0) {
-        const ok = confirm('您目前有尚未確認儲存的更期修改，切換星期將會放棄這些未儲存變更。確定要繼續切換嗎？');
-        if (!ok) {
-          const sel = document.getElementById('week-selector');
-          if (sel) sel.value = appState.currentWeekMonday;
-          return;
+      let bottomWorkBriefHtml = '';
+      if (filterStaffName && sorted.length === 1) {
+        const singlePerson = sorted[0];
+        if (!isLeaveOrOffCode(singlePerson.code)) {
+          const postKey = getPostWorkBriefKey(singlePerson.code);
+          if (postKey) {
+            bottomWorkBriefHtml = renderBottomFullPageWorkBriefCard(postKey, singlePerson.code);
+          }
         }
-        appState.pendingRosterChanges = [];
       }
-      if (appState.weeks[mondayStr]) {
-        appState.currentWeekMonday = mondayStr;
-        resetDeleteWeekButtonState();
-        renderRosterTable();
-      }
+
+      container.innerHTML = cardsHtml + bottomWorkBriefHtml;
     }
 
-    function cycleRosterWeekBySwipe(direction) {
-      const sortedMondays = Object.keys(appState.weeks).sort();
-      if (sortedMondays.length <= 1) return;
-      const curIdx = sortedMondays.indexOf(appState.currentWeekMonday);
-      if (curIdx === -1) return;
-      const nextIdx = curIdx + direction;
-      if (nextIdx >= 0 && nextIdx < sortedMondays.length) {
-        selectWeek(sortedMondays[nextIdx]);
-      }
-    }
-
-    function initSwipeGestureOnRosterTable() {
-      const container = document.getElementById('roster-swipe-container');
-      if (!container) return;
-      let startX = 0, startY = 0;
-
-      container.addEventListener('touchstart', e => {
-        if (e.touches.length === 1) {
-          startX = e.touches[0].clientX;
-          startY = e.touches[0].clientY;
-        }
-      }, { passive: true });
-
-      container.addEventListener('touchend', e => {
-        if (e.changedTouches.length !== 1) return;
-        const dx = e.changedTouches[0].clientX - startX;
-        const dy = e.changedTouches[0].clientY - startY;
-        if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-          if (dx < 0) cycleRosterWeekBySwipe(1);
-          else cycleRosterWeekBySwipe(-1);
-        }
-      }, { passive: true });
-    }
-
-    function updatePendingRosterBannerUI() {
+    function updatePendingChangesBannerUI() {
       const bar = document.getElementById('roster-pending-confirm-bar');
       const countText = document.getElementById('roster-pending-count-text');
       if (!bar || !countText) return;
-      const cnt = appState.pendingRosterChanges.length;
-      if (cnt > 0) {
+
+      const count = appState.pendingRosterChanges.length;
+      if (count > 0) {
         bar.classList.remove('hidden');
-        countText.textContent = `有 ${cnt} 項未儲存修改`;
+        countText.textContent = `有 ${count} 項未儲存修改`;
       } else {
         bar.classList.add('hidden');
       }
@@ -4872,10 +4824,44 @@
       );
     }
 
+    function stageRosterCellChange(mondayStr, rowIdx, dayIdx, newCode) {
+      const weekObj = appState.weeks[mondayStr];
+      if (!weekObj || !weekObj.rows[rowIdx]) return;
+      const oldCode = weekObj.rows[rowIdx].duties[dayIdx] || '';
+      const cleanNew = sanitizeTwoLetterDutyCode(newCode);
+      if (oldCode === cleanNew) return;
+
+      const existingIdx = appState.pendingRosterChanges.findIndex(
+        c => c.monday === mondayStr && c.rowIdx === rowIdx && c.dayIdx === dayIdx
+      );
+
+      if (existingIdx >= 0) {
+        const originalCode = appState.pendingRosterChanges[existingIdx].oldCode;
+        if (originalCode === cleanNew) {
+          appState.pendingRosterChanges.splice(existingIdx, 1);
+        } else {
+          appState.pendingRosterChanges[existingIdx].newCode = cleanNew;
+        }
+      } else {
+        appState.pendingRosterChanges.push({
+          monday: mondayStr,
+          rowIdx,
+          dayIdx,
+          oldCode,
+          newCode: cleanNew
+        });
+      }
+
+      weekObj.rows[rowIdx].duties[dayIdx] = cleanNew;
+      updatePendingChangesBannerUI();
+      renderRosterTable();
+      renderTodayView();
+    }
+
     function confirmAndSavePendingRosterChanges() {
-      if (!appState.pendingRosterChanges.length) return;
+      if (appState.pendingRosterChanges.length === 0) return;
       appState.pendingRosterChanges = [];
-      updatePendingRosterBannerUI();
+      updatePendingChangesBannerUI();
       saveState(true);
       renderRosterTable();
       renderTodayView();
@@ -4883,27 +4869,52 @@
     }
 
     function discardPendingRosterChanges(silent = false) {
-      if (!appState.pendingRosterChanges.length) return;
+      if (appState.pendingRosterChanges.length === 0) return;
       for (let i = appState.pendingRosterChanges.length - 1; i >= 0; i--) {
         const chg = appState.pendingRosterChanges[i];
         const w = appState.weeks[chg.monday];
         if (w && w.rows[chg.rowIdx]) {
           w.rows[chg.rowIdx].duties[chg.dayIdx] = chg.oldCode;
         }
-        if (chg.oldPuSubNote !== undefined) {
-          const dStr = addDaysToDateStr(chg.monday, chg.dayIdx);
-          const staffName = normalizeStaffNameForMatch(w?.rows?.[chg.rowIdx]?.name || '');
-          if (staffName) {
-            if (!appState.puSubNotes[dStr]) appState.puSubNotes[dStr] = {};
-            if (chg.oldPuSubNote) appState.puSubNotes[dStr][staffName] = chg.oldPuSubNote;
-            else delete appState.puSubNotes[dStr][staffName];
-          }
-        }
       }
       appState.pendingRosterChanges = [];
-      updatePendingRosterBannerUI();
-      renderRosterTable();
-      if (!silent) alert('已放棄所有未儲存的修改，並恢復原本更期。');
+      updatePendingChangesBannerUI();
+      if (!silent) {
+        renderRosterTable();
+        renderTodayView();
+      }
+    }
+
+    function cycleWeekBySwipe(delta) {
+      const sortedMondays = Object.keys(appState.weeks).sort();
+      if (sortedMondays.length <= 1) return;
+      const curIdx = sortedMondays.indexOf(appState.currentWeekMonday);
+      if (curIdx === -1) return;
+      const targetIdx = curIdx + delta;
+      if (targetIdx < 0 || targetIdx >= sortedMondays.length) return;
+      selectWeek(sortedMondays[targetIdx]);
+    }
+
+    function initSwipeGestureOnRosterTable() {
+      const swipeZone = document.getElementById('roster-swipe-container');
+      if (!swipeZone) return;
+      let startX = 0, startY = 0;
+
+      swipeZone.addEventListener('touchstart', e => {
+        if (!e.touches || e.touches.length !== 1) return;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+      }, { passive: true });
+
+      swipeZone.addEventListener('touchend', e => {
+        if (!e.changedTouches || e.changedTouches.length !== 1) return;
+        const dx = e.changedTouches[0].clientX - startX;
+        const dy = e.changedTouches[0].clientY - startY;
+        if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          if (dx < 0) cycleWeekBySwipe(1);
+          else cycleWeekBySwipe(-1);
+        }
+      }, { passive: true });
     }
 
     let deleteWeekArmedTimer = null;
@@ -4924,19 +4935,19 @@
     function handleDeleteWeekClick() {
       const btn = document.getElementById('btn-delete-week');
       if (!btn) return;
-      const mon = appState.currentWeekMonday;
-      const allKeys = Object.keys(appState.weeks).sort();
 
-      if (allKeys.length <= 1) {
-        alert('必須至少保留一週更期資料，無法刪除最後一週。');
+      const sortedMondays = Object.keys(appState.weeks).sort();
+      if (sortedMondays.length <= 1) {
+        alert('至少需保留 1 週更期資料，無法刪除最後一週。');
         return;
       }
 
       if (btn.dataset.armed !== 'true') {
         btn.dataset.armed = 'true';
-        btn.textContent = `再按確認刪除 (${mon})`;
+        btn.textContent = '確認刪除？';
         btn.classList.remove('btn-rose');
         btn.classList.add('btn-rose-armed');
+        if (deleteWeekArmedTimer) clearTimeout(deleteWeekArmedTimer);
         deleteWeekArmedTimer = setTimeout(() => {
           resetDeleteWeekButtonState();
         }, 4000);
@@ -4944,398 +4955,432 @@
       }
 
       resetDeleteWeekButtonState();
-      appState.pendingRosterChanges = appState.pendingRosterChanges.filter(c => c.monday !== mon);
-      delete appState.weeks[mon];
-      const remainingKeys = Object.keys(appState.weeks).sort();
-      appState.currentWeekMonday = remainingKeys[remainingKeys.length - 1];
+
+      if (appState.pendingRosterChanges.length > 0) {
+        discardPendingRosterChanges(true);
+      }
+
+      const targetMon = appState.currentWeekMonday;
+      delete appState.weeks[targetMon];
+
+      const remaining = Object.keys(appState.weeks).sort();
+      appState.currentWeekMonday = remaining[remaining.length - 1];
+
       saveState(true);
       renderAll();
     }
 
-    function renderRosterTable() {
-      const selector = document.getElementById('week-selector');
+    function populateWeekSelector() {
+      const sel = document.getElementById('week-selector');
+      if (!sel) return;
       const sortedMondays = Object.keys(appState.weeks).sort();
-      selector.innerHTML = sortedMondays.map(m => {
-        const sun = addDaysToDateStr(m, 6);
-        return `<option value="${m}" ${m === appState.currentWeekMonday ? 'selected' : ''}>${m} 至 ${sun}</option>`;
-      }).join('');
-
-      updatePendingRosterBannerUI();
-
-      const weekObj = appState.weeks[appState.currentWeekMonday];
-      if (!weekObj) return;
-
-      const todayStr = getTodayLocalStr();
-      const prevSunDateStr = addDaysToDateStr(weekObj.monday, -1);
-      const nextMonDateStr = addDaysToDateStr(weekObj.monday, 7);
-
-      const prevSunD = parseLocalDate(prevSunDateStr);
-      const nextMonD = parseLocalDate(nextMonDateStr);
-      const thPrevSun = document.getElementById('th-prev-sun');
-      const thNextMon = document.getElementById('th-next-mon');
-      if (thPrevSun) thPrevSun.innerHTML = `上日<br><span style="font-size:9px;">${prevSunD.getDate()}/${prevSunD.getMonth() + 1}</span>`;
-      if (thNextMon) thNextMon.innerHTML = `下一<br><span style="font-size:9px;">${nextMonD.getDate()}/${nextMonD.getMonth() + 1}</span>`;
-
-      const wNames = ['一', '二', '三', '四', '五', '六', '日'];
-      const dayDateStrs = [];
-      for (let i = 0; i < 7; i++) {
-        const dStr = addDaysToDateStr(weekObj.monday, i);
-        dayDateStrs.push(dStr);
-        const d = parseLocalDate(dStr);
-        const th = document.getElementById(`th-day-${i}`);
-        const isToday = (dStr === todayStr);
-        const isHol = Boolean(HK_STATUTORY_HOLIDAYS[dStr]);
-        th.classList.toggle('col-today', isToday);
-        const dateLabelColor = isToday ? '#fff' : (isHol || i === 6 ? '#be123c' : '#334155');
-        th.innerHTML = `<span style="color:${dateLabelColor};">${wNames[i]}<br><span style="font-size:9px;">${d.getDate()}/${d.getMonth() + 1}</span></span>`;
+      if (!sortedMondays.includes(appState.currentWeekMonday) && sortedMondays.length > 0) {
+        appState.currentWeekMonday = sortedMondays[sortedMondays.length - 1];
       }
-
-      const prevMon = addDaysToDateStr(weekObj.monday, -7);
-      const nextMon = addDaysToDateStr(weekObj.monday, 7);
-      const prevWeek = appState.weeks[prevMon];
-      const nextWeek = appState.weeks[nextMon];
-
-      const aCounts = [0, 0, 0, 0, 0, 0, 0];
-      const pCounts = [0, 0, 0, 0, 0, 0, 0];
-      const midCounts = [0, 0, 0, 0, 0, 0, 0];
-      const nCounts = [0, 0, 0, 0, 0, 0, 0];
-
-      const tbody = document.getElementById('roster-table-body');
-      tbody.innerHTML = weekObj.rows.map((r, rIdx) => {
-        const name = (r.name || '').trim();
-        const isFullWeekAl = isRowFullWeekAnnualLeave(r.duties);
-
-        let prevSunDuty = '';
-        if (prevWeek && Array.isArray(prevWeek.rows)) {
-          const f = prevWeek.rows.find(x => (x.name || '').trim() === name);
-          if (f) prevSunDuty = getEffectiveDutyWithPuSlSub(prevSunDateStr, name).code;
-        }
-        if (!prevSunDuty && name) {
-          prevSunDuty = predictStaffDutyOnDate(name, prevSunDateStr).code;
-        }
-
-        let nextMonDuty = '';
-        if (nextWeek && Array.isArray(nextWeek.rows)) {
-          const f = nextWeek.rows.find(x => (x.name || '').trim() === name);
-          if (f) nextMonDuty = getEffectiveDutyWithPuSlSub(nextMonDateStr, name).code;
-        }
-        if (!nextMonDuty && name) {
-          nextMonDuty = predictStaffDutyOnDate(name, nextMonDateStr).code;
-        }
-
-        const daysHtml = r.duties.map((rawCode, dIdx) => {
-          const dStr = dayDateStrs[dIdx];
-          const savedNote = name ? getPuSubNoteForDate(dStr, name) : '';
-          const eff = name ? getEffectiveDutyWithPuSlSub(dStr, name) : { code: sanitizeTwoLetterDutyCode(rawCode), puSubFromStaff: '', puSubSlot: '' };
-          const code = eff.code;
-
-          if (isAShiftCode(code)) aCounts[dIdx]++;
-          if (isPShiftCode(code)) pCounts[dIdx]++;
-          if (isMidShiftCode(code)) midCounts[dIdx]++;
-          if (isNightNCode(code)) nCounts[dIdx]++;
-
-          const isToday = (dStr === todayStr);
-          const isDirty = isCellPendingDirty(weekObj.monday, rIdx, dIdx);
-          const hasPuSub = Boolean(savedNote || eff.puSubFromStaff);
-          const pillTitle = hasPuSub ? `Pu 自動接替 ${eff.puSubFromStaff || ''} 病假` : '';
-
-          return `<td onclick="openDutyPickerModal(${rIdx}, ${dIdx})" title="${pillTitle}" class="col-day duty-font ${isToday ? 'col-today' : ''} ${isDirty ? 'pending-dirty-cell' : ''}">
-            <span class="cell-pill ${getCellStyleClass(code)}">${code || '-'}</span>
-          </td>`;
-        }).join('');
-
-        return `
-          <tr class="${isFullWeekAl ? 'al-full-week-row' : ''}">
-            <td class="roster-col-idx">${r.row || rIdx + 1}</td>
-            <td class="roster-col-name">${renderWhatsAppStaffLinkHtml(name)}</td>
-            <td class="col-edge duty-font"><span class="cell-pill ${getCellStyleClass(prevSunDuty)}">${prevSunDuty || '-'}</span></td>
-            ${daysHtml}
-            <td class="col-edge duty-font"><span class="cell-pill ${getCellStyleClass(nextMonDuty)}">${nextMonDuty || '-'}</span></td>
-          </tr>
-        `;
+      sel.innerHTML = sortedMondays.map(m => {
+        const endStr = addDaysToDateStr(m, 6);
+        return `<option value="${m}" ${m === appState.currentWeekMonday ? 'selected' : ''}>${m} 至 ${endStr}</option>`;
       }).join('');
-
-      const tfoot = document.getElementById('roster-table-foot');
-      if (tfoot) {
-        const aCells = aCounts.map((cnt, dIdx) => {
-          const isToday = (dayDateStrs[dIdx] === todayStr);
-          const warnColor = cnt !== 4 ? 'color:#be123c;' : '';
-          return `<td class="${isToday ? 'col-today' : ''}" style="${warnColor}">${cnt}人</td>`;
-        }).join('');
-
-        const pCells = pCounts.map((cnt, dIdx) => {
-          const isToday = (dayDateStrs[dIdx] === todayStr);
-          const warnColor = cnt !== 4 ? 'color:#be123c;' : '';
-          return `<td class="${isToday ? 'col-today' : ''}" style="${warnColor}">${cnt}人</td>`;
-        }).join('');
-
-        const midCells = midCounts.map((cnt, dIdx) => {
-          const isToday = (dayDateStrs[dIdx] === todayStr);
-          return `<td class="${isToday ? 'col-today' : ''}">${cnt}人</td>`;
-        }).join('');
-
-        const nCells = nCounts.map((cnt, dIdx) => {
-          const isToday = (dayDateStrs[dIdx] === todayStr);
-          const warnColor = cnt !== 2 ? 'color:#be123c;' : '';
-          return `<td class="${isToday ? 'col-today' : ''}" style="${warnColor}">${cnt}人</td>`;
-        }).join('');
-
-        tfoot.innerHTML = `
-          <tr class="a-count-row">
-            <td class="roster-col-idx">A</td>
-            <td class="roster-col-name">早更人數</td>
-            <td class="col-edge">-</td>
-            ${aCells}
-            <td class="col-edge">-</td>
-          </tr>
-          <tr class="p-count-row">
-            <td class="roster-col-idx">P</td>
-            <td class="roster-col-name">午更人數</td>
-            <td class="col-edge">-</td>
-            ${pCells}
-            <td class="col-edge">-</td>
-          </tr>
-          <tr class="mid-count-row">
-            <td class="roster-col-idx">中</td>
-            <td class="roster-col-name">中更人數</td>
-            <td class="col-edge">-</td>
-            ${midCells}
-            <td class="col-edge">-</td>
-          </tr>
-          <tr class="n-count-row">
-            <td class="roster-col-idx">N</td>
-            <td class="roster-col-name">夜更人數</td>
-            <td class="col-edge">-</td>
-            ${nCells}
-            <td class="col-edge">-</td>
-          </tr>
-        `;
-      }
     }
 
-    let pickerTargetRowIdx = -1;
-    let pickerTargetDayIdx = -1;
-
-    function openDutyPickerModal(rIdx, dIdx) {
-      const weekObj = appState.weeks[appState.currentWeekMonday];
-      if (!weekObj || !weekObj.rows[rIdx]) return;
-      pickerTargetRowIdx = rIdx;
-      pickerTargetDayIdx = dIdx;
-
-      const staffName = (weekObj.rows[rIdx].name || '').trim() || `第 ${rIdx + 1} 行`;
-      const curVal = sanitizeTwoLetterDutyCode(weekObj.rows[rIdx].duties[dIdx] || '');
-      const unwrappedVal = unwrapBracketDuty(curVal);
-      const targetDateStr = addDaysToDateStr(weekObj.monday, dIdx);
-      const wDays = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
-
-      document.getElementById('duty-picker-title').textContent = `更改或調更 · ${staffName}`;
-      document.getElementById('duty-picker-subtitle').innerHTML = `日期：${targetDateStr}（${wDays[dIdx]}） · 目前更期：<strong class="duty-font">${curVal || '空白'}</strong>`;
-
-      const puStatusEl = document.getElementById('duty-picker-pu-status');
-      const slHintEl = document.getElementById('sl-auto-pu-btn-hint');
-      const puRow = weekObj.rows.find(r => unwrapBracketDuty(sanitizeTwoLetterDutyCode(r.duties[dIdx] || '')).toUpperCase() === 'PU');
-      const isTargetPShift = ['PA', 'PE', 'EC', 'ED'].includes(unwrappedVal.toUpperCase());
-
-      if (puStatusEl) {
-        if (puRow && isTargetPShift) {
-          puStatusEl.style.background = '#ecfdf5';
-          puStatusEl.style.border = '1px solid #6ee7b7';
-          puStatusEl.style.color = '#065f46';
-          puStatusEl.innerHTML = `✅ 當日有 <strong>${puRow.name} (Pu)</strong> 可自動接替 <strong>${staffName}</strong> 的 <strong>${unwrappedVal}</strong> 崗位！`;
-          if (slHintEl) slHintEl.textContent = `自動由 ${puRow.name} 接替 ${unwrappedVal}`;
-        } else if (puRow && !isTargetPShift) {
-          puStatusEl.style.background = '#f0f9ff';
-          puStatusEl.style.border = '1px solid #bae6fd';
-          puStatusEl.style.color = '#0369a1';
-          puStatusEl.innerHTML = `ℹ️ 當日有 <strong>${puRow.name} (Pu)</strong>（僅 P 更 Pa/Pe/Ec/Ed 請病假時會自動接替）`;
-          if (slHintEl) slHintEl.textContent = `非 P 更，僅標記 SL`;
-        } else {
-          puStatusEl.style.background = '#fffbeb';
-          puStatusEl.style.border = '1px solid #fde68a';
-          puStatusEl.style.color = '#92400e';
-          puStatusEl.innerHTML = `⚠️ 當日並無 Pu 同事，點選 SL 將直接設為病假`;
-          if (slHintEl) slHintEl.textContent = `當日無 Pu`;
+    function selectWeek(mondayStr) {
+      if (appState.pendingRosterChanges.length > 0 && mondayStr !== appState.currentWeekMonday) {
+        const proceed = confirm(`本週尚有 ${appState.pendingRosterChanges.length} 項未儲存修改，切換星期將放棄這些修改，是否繼續？`);
+        if (!proceed) {
+          document.getElementById('week-selector').value = appState.currentWeekMonday;
+          return;
         }
+        discardPendingRosterChanges(true);
       }
-
-      const bracketChk = document.getElementById('duty-picker-bracket-chk');
-      if (bracketChk) bracketChk.checked = hasSquareBrackets(curVal);
-
-      const customInp = document.getElementById('duty-picker-custom-input');
-      customInp.value = unwrappedVal;
-
-      document.querySelectorAll('#duty-picker-modal .duty-opt-btn').forEach(btn => {
-        const codeTxt = btn.childNodes[0]?.nodeValue?.trim() || '';
-        btn.classList.toggle('current-opt', codeTxt === unwrappedVal && unwrappedVal !== '');
-      });
-
-      renderSwapDuty5RowsInModal(weekObj, rIdx, dIdx, targetDateStr);
-
-      document.getElementById('duty-picker-modal').classList.remove('hidden');
+      resetDeleteWeekButtonState();
+      appState.currentWeekMonday = mondayStr;
+      renderRosterTable();
     }
 
-    function applyPShiftSickLeaveWithAutoPu() {
-      if (pickerTargetRowIdx < 0 || pickerTargetDayIdx < 0) return;
-      const weekObj = appState.weeks[appState.currentWeekMonday];
-      if (!weekObj || !weekObj.rows[pickerTargetRowIdx]) return;
+    let pickerTarget = null;
+    let firstSwapStaffRowIdx = null;
 
-      const targetRow = weekObj.rows[pickerTargetRowIdx];
-      const staffName = normalizeStaffNameForMatch(targetRow.name);
-      const oldCode = sanitizeTwoLetterDutyCode(targetRow.duties[pickerTargetDayIdx] || '');
-      const unwrappedOld = unwrapBracketDuty(oldCode);
-      const targetDateStr = addDaysToDateStr(weekObj.monday, pickerTargetDayIdx);
+    function getPuSubNoteForDate(dateStr, puStaffName) {
+      const dayMap = appState.puSubNotes && appState.puSubNotes[dateStr];
+      if (!dayMap) return '';
+      return dayMap[normalizeStaffNameForMatch(puStaffName)] || '';
+    }
 
-      const puRowIdx = weekObj.rows.findIndex((r, idx) =>
-        idx !== pickerTargetRowIdx &&
-        unwrapBracketDuty(sanitizeTwoLetterDutyCode(r.duties[pickerTargetDayIdx] || '')).toUpperCase() === 'PU'
-      );
-
-      const isPShift = ['PA', 'PE', 'EC', 'ED'].includes(unwrappedOld.toUpperCase());
-
-      if (isPShift && puRowIdx !== -1) {
-        const puRow = weekObj.rows[puRowIdx];
-        const puStaffName = normalizeStaffNameForMatch(puRow.name);
-        const newSickCode = `SL/${unwrappedOld}`;
-
-        targetRow.duties[pickerTargetDayIdx] = newSickCode;
-        appState.pendingRosterChanges.push({
-          monday: weekObj.monday,
-          rowIdx: pickerTargetRowIdx,
-          dayIdx: pickerTargetDayIdx,
-          oldCode,
-          newCode: newSickCode
-        });
-
-        const oldPuNote = getPuSubNoteForDate(targetDateStr, puStaffName);
-        if (!appState.puSubNotes[targetDateStr]) appState.puSubNotes[targetDateStr] = {};
-        appState.puSubNotes[targetDateStr][puStaffName] = `替${staffName}病假`;
-
-        appState.pendingRosterChanges.push({
-          monday: weekObj.monday,
-          rowIdx: puRowIdx,
-          dayIdx: pickerTargetDayIdx,
-          oldCode: 'Pu',
-          newCode: 'Pu',
-          oldPuSubNote: oldPuNote
-        });
-
-        closeDutyPickerModal();
-        renderRosterTable();
-        alert(`已將 ${staffName} 設為 ${newSickCode}，並自動指派當日 Pu（${puStaffName}）接替 ${unwrappedOld} 崗位！\n請記得點擊頂部「確認並儲存」。`);
+    function setPuSubNoteForDate(dateStr, puStaffName, noteText) {
+      if (!appState.puSubNotes) appState.puSubNotes = {};
+      if (!appState.puSubNotes[dateStr]) appState.puSubNotes[dateStr] = {};
+      const cleanPu = normalizeStaffNameForMatch(puStaffName);
+      if (noteText) {
+        appState.puSubNotes[dateStr][cleanPu] = noteText;
       } else {
-        applySelectedDutyFromPicker('SL');
+        delete appState.puSubNotes[dateStr][cleanPu];
+        if (Object.keys(appState.puSubNotes[dateStr]).length === 0) {
+          delete appState.puSubNotes[dateStr];
+        }
       }
     }
 
-    function renderSwapDuty5RowsInModal(weekObj, currentRowIdx, dayIdx, targetDateStr) {
-      const container = document.getElementById('duty-picker-swap-5rows');
-      if (!container) return;
+    function findPuStaffOnRosterDay(weekObj, dayIdx) {
+      if (!weekObj || !Array.isArray(weekObj.rows)) return null;
+      for (let i = 0; i < weekObj.rows.length; i++) {
+        const r = weekObj.rows[i];
+        const c = unwrapBracketDuty(sanitizeTwoLetterDutyCode(r.duties[dayIdx] || '')).toUpperCase();
+        if (c === 'PU') {
+          return { rowIdx: i, row: r };
+        }
+      }
+      return null;
+    }
 
-      const rowDefinitions = [
-        { label: '早更 (A)', rowIndices: [0, 1, 2, 3] },
-        { label: '午更 (P)', rowIndices: [4, 5, 6, 7] },
-        { label: '中更 (11-8 / 9-6)', rowIndices: [8, 9, 10, 11] },
-        { label: '夜更 / 假期', rowIndices: [12, 13, 14, 15, 16] },
-        { label: '替更 / 其他 (18–21行)', rowIndices: [17, 18, 19, 20] }
+    function renderSwapDutyRowsInModal(weekObj, dayIdx, currentRowIdx) {
+      const container = document.getElementById('duty-picker-swap-5rows');
+      if (!container || !weekObj) return;
+
+      const dateStr = addDaysToDateStr(weekObj.monday, dayIdx);
+
+      const groups = [
+        { label: '早更 (A Duty)', items: [] },
+        { label: '中更 (Mid)', items: [] },
+        { label: '午更 (P Duty)', items: [] },
+        { label: '夜更 (N Duty)', items: [] },
+        { label: '休假 / 其他', items: [] }
       ];
 
-      container.innerHTML = rowDefinitions.map(group => {
-        const cardsHtml = group.rowIndices.map(rIdx => {
-          const r = weekObj.rows[rIdx];
-          if (!r) return '';
-          const name = (r.name || '').trim() || `第${rIdx + 1}行`;
-          const eff = name ? getEffectiveDutyWithPuSlSub(targetDateStr, name) : { code: sanitizeTwoLetterDutyCode(r.duties[dayIdx] || '') };
-          const dutyCode = eff.code || '-';
-          const isCurrent = (rIdx === currentRowIdx);
-          return `
-            <button type="button"
-                    onclick="executeSwapInPickerModal(${rIdx})"
-                    class="swap-staff-card-btn ${isCurrent ? 'swap-first' : ''}">
-              <span>${rIdx + 1}. ${name}</span>
-              <small class="duty-font">${dutyCode}</small>
-            </button>
-          `;
-        }).join('');
+      weekObj.rows.forEach((r, idx) => {
+        const effInfo = getEffectiveDutyWithPuSlSub(dateStr, r.name);
+        const code = effInfo.code || sanitizeTwoLetterDutyCode(r.duties[dayIdx] || '') || '-';
+        const item = { idx, rowNum: r.row || idx + 1, name: r.name, code, puSubFrom: effInfo.puSubFromStaff };
+
+        if (isMorningACode(code)) groups[0].items.push(item);
+        else if (isMidShiftCode(code)) groups[1].items.push(item);
+        else if (isAfternoonPCode(code)) groups[2].items.push(item);
+        else if (isNightNCode(code)) groups[3].items.push(item);
+        else groups[4].items.push(item);
+      });
+
+      container.innerHTML = groups.map(g => {
+        const cardsHtml = g.items.length
+          ? g.items.map(item => {
+              const isSelectedFirst = (item.idx === firstSwapStaffRowIdx);
+              const subText = item.puSubFrom ? `${item.code}(替${item.puSubFrom})` : item.code;
+              return `
+                <button type="button"
+                        onclick="handleSwapCardTap(${item.idx})"
+                        class="swap-staff-card-btn ${isSelectedFirst ? 'swap-first' : ''}">
+                  <span>${item.rowNum}.${item.name}</span>
+                  <small class="duty-font">${subText}</small>
+                </button>
+              `;
+            }).join('')
+          : `<span style="font-size:10px;color:#94a3b8;padding:2px 4px;">無</span>`;
 
         return `
           <div class="swap-duty-row-block">
             <div class="swap-duty-row-header">
-              <span>${group.label}</span>
+              <span>${g.label}</span>
+              <span style="font-size:10px;color:#64748b;">${g.items.length}人</span>
             </div>
-            <div class="swap-duty-cards-flex">${cardsHtml}</div>
+            <div class="swap-duty-cards-flex">
+              ${cardsHtml}
+            </div>
           </div>
         `;
       }).join('');
     }
 
-    function executeSwapInPickerModal(targetSwapRowIdx) {
-      if (pickerTargetRowIdx < 0 || pickerTargetDayIdx < 0) return;
-      if (targetSwapRowIdx === pickerTargetRowIdx) return;
-
+    function openDutyPickerModal(rowIdx, dayIdx) {
       const weekObj = appState.weeks[appState.currentWeekMonday];
-      if (!weekObj || !weekObj.rows[pickerTargetRowIdx] || !weekObj.rows[targetSwapRowIdx]) return;
+      if (!weekObj || !weekObj.rows[rowIdx]) return;
+      const row = weekObj.rows[rowIdx];
+      const wDays = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
+      const dateStr = addDaysToDateStr(weekObj.monday, dayIdx);
+      const currentVal = sanitizeTwoLetterDutyCode(row.duties[dayIdx] || '');
 
-      const dIdx = pickerTargetDayIdx;
-      const oldA = sanitizeTwoLetterDutyCode(weekObj.rows[pickerTargetRowIdx].duties[dIdx] || '');
-      const oldB = sanitizeTwoLetterDutyCode(weekObj.rows[targetSwapRowIdx].duties[dIdx] || '');
+      pickerTarget = { rowIdx, dayIdx, dateStr, currentVal };
+      firstSwapStaffRowIdx = rowIdx;
 
-      weekObj.rows[pickerTargetRowIdx].duties[dIdx] = oldB;
-      weekObj.rows[targetSwapRowIdx].duties[dIdx] = oldA;
+      document.getElementById('duty-picker-title').textContent = `更改或調更：${row.name}（${wDays[dayIdx]} ${dateStr}）`;
+      document.getElementById('duty-picker-subtitle').textContent = `目前更期：${currentVal || '（空白）'} ｜ 已選「${row.name}」，點選另一位同事卡片即可即時互調`;
 
-      appState.pendingRosterChanges.push(
-        { monday: weekObj.monday, rowIdx: pickerTargetRowIdx, dayIdx: dIdx, oldCode: oldA, newCode: oldB },
-        { monday: weekObj.monday, rowIdx: targetSwapRowIdx, dayIdx: dIdx, oldCode: oldB, newCode: oldA }
-      );
+      const puStatusEl = document.getElementById('duty-picker-pu-status');
+      const slBtnHintEl = document.getElementById('sl-auto-pu-btn-hint');
+      const puInfo = findPuStaffOnRosterDay(weekObj, dayIdx);
+      const isCurrentlyP = isAfternoonPCode(currentVal) && unwrapBracketDuty(currentVal).toUpperCase() !== 'PU';
+
+      if (puStatusEl) {
+        if (puInfo && isCurrentlyP) {
+          puStatusEl.style.background = '#e0f2fe';
+          puStatusEl.style.color = '#0369a1';
+          puStatusEl.style.border = '1px solid #7dd3fc';
+          puStatusEl.innerHTML = `💡 偵測到當日 <strong>${puInfo.row.name}</strong> 為 <strong>Pu</strong>：若 <strong>${row.name} (${unwrapBracketDuty(currentVal)})</strong> 請病假，按下方「SL（病假 / 自動配 Pu）」將自動由 <strong>${puInfo.row.name}</strong> 接替 <strong>${unwrapBracketDuty(currentVal)}</strong>！`;
+          if (slBtnHintEl) slBtnHintEl.textContent = `由 ${puInfo.row.name}(Pu) 接替 ${unwrapBracketDuty(currentVal)}`;
+        } else if (puInfo) {
+          puStatusEl.style.background = '#f0fdf4';
+          puStatusEl.style.color = '#166534';
+          puStatusEl.style.border = '1px solid #86efac';
+          puStatusEl.textContent = `✓ 當日 Pu 後備同事：${puInfo.row.name}（若 P 更同事放 SL 將自動補位）`;
+          if (slBtnHintEl) slBtnHintEl.textContent = `當日有 Pu (${puInfo.row.name})`;
+        } else {
+          puStatusEl.style.background = '#f8fafc';
+          puStatusEl.style.color = '#64748b';
+          puStatusEl.style.border = '1px solid #cbd5e1';
+          puStatusEl.textContent = `ℹ️ 當日未編排 Pu 後備同事`;
+          if (slBtnHintEl) slBtnHintEl.textContent = `當日無 Pu，僅標記 SL`;
+        }
+      }
+
+      document.getElementById('duty-picker-bracket-chk').checked = hasSquareBrackets(currentVal);
+      document.getElementById('duty-picker-custom-input').value = unwrapBracketDuty(currentVal);
+
+      renderSwapDutyRowsInModal(weekObj, dayIdx, rowIdx);
+      document.getElementById('duty-picker-modal').classList.remove('hidden');
+    }
+
+    function applyPShiftSickLeaveWithAutoPu() {
+      if (!pickerTarget) return;
+      const { rowIdx, dayIdx, dateStr, currentVal } = pickerTarget;
+      const weekObj = appState.weeks[appState.currentWeekMonday];
+      if (!weekObj || !weekObj.rows[rowIdx]) return;
+
+      const sickStaffRow = weekObj.rows[rowIdx];
+      const unwrappedOrig = unwrapBracketDuty(currentVal);
+      const isPShift = isAfternoonPCode(unwrappedOrig) && unwrappedOrig.toUpperCase() !== 'PU';
+      const puInfo = findPuStaffOnRosterDay(weekObj, dayIdx);
+
+      if (isPShift && puInfo && puInfo.rowIdx !== rowIdx) {
+        const targetPSlot = unwrappedOrig;
+        const puStaffName = puInfo.row.name;
+        const sickStaffName = sickStaffRow.name;
+
+        stageRosterCellChange(weekObj.monday, rowIdx, dayIdx, `SL/${targetPSlot}`);
+        setPuSubNoteForDate(dateStr, puStaffName, `替 ${sickStaffName} (${targetPSlot})`);
+        closeDutyPickerModal();
+      } else {
+        applySelectedDutyFromPicker('SL');
+      }
+    }
+
+    function handleSwapCardTap(clickedRowIdx) {
+      if (!pickerTarget) return;
+      const weekObj = appState.weeks[appState.currentWeekMonday];
+      if (!weekObj) return;
+      const { dayIdx } = pickerTarget;
+
+      if (firstSwapStaffRowIdx === null) {
+        firstSwapStaffRowIdx = clickedRowIdx;
+        const firstStaff = weekObj.rows[clickedRowIdx];
+        document.getElementById('duty-picker-subtitle').textContent = `已選「${firstStaff.name}」，請再點選另一位同事卡片完成互調`;
+        renderSwapDutyRowsInModal(weekObj, dayIdx, pickerTarget.rowIdx);
+        return;
+      }
+
+      if (firstSwapStaffRowIdx === clickedRowIdx) {
+        firstSwapStaffRowIdx = null;
+        document.getElementById('duty-picker-subtitle').textContent = `已取消選取，請點選兩位要互調更期的同事卡片`;
+        renderSwapDutyRowsInModal(weekObj, dayIdx, pickerTarget.rowIdx);
+        return;
+      }
+
+      const staffA = weekObj.rows[firstSwapStaffRowIdx];
+      const staffB = weekObj.rows[clickedRowIdx];
+      if (!staffA || !staffB) return;
+
+      const codeA = sanitizeTwoLetterDutyCode(staffA.duties[dayIdx] || '');
+      const codeB = sanitizeTwoLetterDutyCode(staffB.duties[dayIdx] || '');
+
+      stageRosterCellChange(weekObj.monday, firstSwapStaffRowIdx, dayIdx, codeB);
+      stageRosterCellChange(weekObj.monday, clickedRowIdx, dayIdx, codeA);
 
       closeDutyPickerModal();
-      renderRosterTable();
     }
 
     function closeDutyPickerModal() {
       document.getElementById('duty-picker-modal').classList.add('hidden');
-      pickerTargetRowIdx = -1;
-      pickerTargetDayIdx = -1;
+      pickerTarget = null;
+      firstSwapStaffRowIdx = null;
     }
 
-    function applySelectedDutyFromPicker(rawSelectedCode) {
-      if (pickerTargetRowIdx < 0 || pickerTargetDayIdx < 0) return;
+    function applySelectedDutyFromPicker(baseCode) {
+      if (!pickerTarget) return;
+      const { rowIdx, dayIdx } = pickerTarget;
       const weekObj = appState.weeks[appState.currentWeekMonday];
-      if (!weekObj || !weekObj.rows[pickerTargetRowIdx]) return;
+      if (!weekObj || !weekObj.rows[rowIdx]) return;
 
-      const oldCode = sanitizeTwoLetterDutyCode(weekObj.rows[pickerTargetRowIdx].duties[pickerTargetDayIdx] || '');
-      let cleanCode = sanitizeTwoLetterDutyCode(rawSelectedCode);
-      const wrapWithBrackets = document.getElementById('duty-picker-bracket-chk')?.checked || false;
-
-      if (cleanCode && wrapWithBrackets) {
-        const inner = unwrapBracketDuty(cleanCode);
-        cleanCode = `[${inner}]`;
+      const useBrackets = document.getElementById('duty-picker-bracket-chk').checked;
+      let finalVal = sanitizeTwoLetterDutyCode(baseCode);
+      if (finalVal && useBrackets) {
+        finalVal = `[${unwrapBracketDuty(finalVal)}]`;
       }
 
-      if (oldCode !== cleanCode) {
-        weekObj.rows[pickerTargetRowIdx].duties[pickerTargetDayIdx] = cleanCode;
-        appState.pendingRosterChanges.push({
-          monday: weekObj.monday,
-          rowIdx: pickerTargetRowIdx,
-          dayIdx: pickerTargetDayIdx,
-          oldCode,
-          newCode: cleanCode
-        });
-      }
-
+      stageRosterCellChange(weekObj.monday, rowIdx, dayIdx, finalVal);
       closeDutyPickerModal();
-      renderRosterTable();
     }
 
     function applyCustomDutyFromPicker() {
-      const val = document.getElementById('duty-picker-custom-input').value.trim();
-      applySelectedDutyFromPicker(val);
+      const raw = document.getElementById('duty-picker-custom-input').value;
+      applySelectedDutyFromPicker(raw);
+    }
+
+    function renderRosterTable() {
+      populateWeekSelector();
+      updatePendingChangesBannerUI();
+      const weekObj = appState.weeks[appState.currentWeekMonday];
+      if (!weekObj) return;
+      const tbody = document.getElementById('roster-table-body');
+      const tfoot = document.getElementById('roster-table-foot');
+      const todayStr = getTodayLocalStr();
+
+      const wNames = ['一', '二', '三', '四', '五', '六', '日'];
+      for (let i = 0; i < 7; i++) {
+        const dStr = addDaysToDateStr(weekObj.monday, i);
+        const thEl = document.getElementById(`th-day-${i}`);
+        if (thEl) {
+          const isTodayCol = (dStr === todayStr);
+          thEl.classList.toggle('col-today', isTodayCol);
+          thEl.innerHTML = `${wNames[i]}<br><span style="font-size:9px;font-weight:700;">${formatDateToDdMm(dStr)}</span>`;
+        }
+      }
+
+      const prevSunDateStr = addDaysToDateStr(weekObj.monday, -1);
+      const prevMon = getMondayOfDate(prevSunDateStr);
+      const prevWeek = appState.weeks[prevMon];
+      const thPrevSun = document.getElementById('th-prev-sun');
+      if (thPrevSun) {
+        thPrevSun.innerHTML = `上日<br><span style="font-size:9px;font-weight:700;">${formatDateToDdMm(prevSunDateStr)}</span>`;
+      }
+
+      const nextMonDateStr = addDaysToDateStr(weekObj.monday, 7);
+      const nextWeek = appState.weeks[nextMonDateStr];
+      const thNextMon = document.getElementById('th-next-mon');
+      if (thNextMon) {
+        thNextMon.innerHTML = `下一<br><span style="font-size:9px;font-weight:700;">${formatDateToDdMm(nextMonDateStr)}</span>`;
+      }
+
+      tbody.innerHTML = weekObj.rows.map((r, rIdx) => {
+        const cleanRName = normalizeStaffNameForMatch(r.name);
+        let prevSunVal = '';
+        if (prevWeek) {
+          const pr = prevWeek.rows.find(x => normalizeStaffNameForMatch(x.name) === cleanRName);
+          if (pr) {
+            prevSunVal = getEffectiveDutyWithPuSlSub(prevSunDateStr, cleanRName).code || sanitizeTwoLetterDutyCode(pr.duties[6] || '');
+          }
+        }
+        let nextMonVal = '';
+        if (nextWeek) {
+          const nr = nextWeek.rows.find(x => normalizeStaffNameForMatch(x.name) === cleanRName);
+          if (nr) {
+            nextMonVal = getEffectiveDutyWithPuSlSub(nextMonDateStr, cleanRName).code || sanitizeTwoLetterDutyCode(nr.duties[0] || '');
+          }
+        }
+
+        const isFullAlWeek = isRowFullWeekAnnualLeave(r.duties);
+        const waNameLink = renderWhatsAppStaffLinkHtml(r.name, {
+          title: `開啟 ${r.name} 的 WhatsApp`
+        });
+
+        const dayCellsHtml = r.duties.map((d, dIdx) => {
+          const cellDateStr = addDaysToDateStr(weekObj.monday, dIdx);
+          const isTodayCol = (cellDateStr === todayStr);
+          const isDirty = isCellPendingDirty(weekObj.monday, rIdx, dIdx);
+
+          const rawVal = sanitizeTwoLetterDutyCode(d);
+          const effInfo = getEffectiveDutyWithPuSlSub(cellDateStr, cleanRName);
+          const isPuReplaced = Boolean(effInfo.puSubFromStaff);
+          const dispVal = isPuReplaced ? `${effInfo.code}替` : rawVal;
+          const badgeCls = isPuReplaced ? 'st-p-pu-sub' : getDutyBadgeClass(rawVal);
+
+          return `
+            <td onclick="openDutyPickerModal(${rIdx}, ${dIdx})"
+                class="col-day ${isTodayCol ? 'col-today' : ''} ${isDirty ? 'pending-dirty-cell' : ''} duty-font"
+                title="${isPuReplaced ? `Pu 接替 ${effInfo.puSubFromStaff} (${effInfo.puSubSlot}) · ` : ''}點擊更改更期或互調">
+              <span class="cell-pill ${badgeCls}">${dispVal || '-'}</span>
+            </td>
+          `;
+        }).join('');
+
+        return `
+          <tr class="${isFullAlWeek ? 'al-full-week-row' : ''}">
+            <td class="roster-col-idx">${r.row || rIdx + 1}</td>
+            <td class="roster-col-name">${waNameLink}</td>
+            <td class="col-edge duty-font"><span class="cell-pill ${getDutyBadgeClass(prevSunVal)}">${prevSunVal || '-'}</span></td>
+            ${dayCellsHtml}
+            <td class="col-edge duty-font"><span class="cell-pill ${getDutyBadgeClass(nextMonVal)}">${nextMonVal || '-'}</span></td>
+          </tr>
+        `;
+      }).join('');
+
+      if (tfoot) {
+        const dayStats = [];
+        for (let i = 0; i < 7; i++) {
+          const effRows = weekObj.rows.map(r => {
+            const cDate = addDaysToDateStr(weekObj.monday, i);
+            const eff = getEffectiveDutyWithPuSlSub(cDate, r.name);
+            const pseudoDuties = [...r.duties];
+            pseudoDuties[i] = eff.code;
+            return { ...r, duties: pseudoDuties };
+          });
+          dayStats.push(countWorkingByCategory(effRows, i));
+        }
+
+        const prevSunCount = prevWeek ? countWorkingByCategory(prevWeek.rows, 6) : null;
+        const nextMonCount = nextWeek ? countWorkingByCategory(nextWeek.rows, 0) : null;
+
+        tfoot.innerHTML = `
+          <tr class="a-count-row">
+            <td class="roster-col-idx">A</td>
+            <td class="roster-col-name">早更人數</td>
+            <td class="col-edge">${prevSunCount ? `${prevSunCount.aCount}人` : '-'}</td>
+            ${dayStats.map((st, idx) => {
+              const dStr = addDaysToDateStr(weekObj.monday, idx);
+              const isTodayCol = (dStr === todayStr);
+              return `<td class="${isTodayCol ? 'col-today' : ''}" style="${st.aCount < 2 ? 'color:#be123c;background:#ffe4e6;' : ''}">${st.aCount}人</td>`;
+            }).join('')}
+            <td class="col-edge">${nextMonCount ? `${nextMonCount.aCount}人` : '-'}</td>
+          </tr>
+          <tr class="p-count-row">
+            <td class="roster-col-idx">P</td>
+            <td class="roster-col-name">午更人數</td>
+            <td class="col-edge">${prevSunCount ? `${prevSunCount.pCount}人` : '-'}</td>
+            ${dayStats.map((st, idx) => {
+              const dStr = addDaysToDateStr(weekObj.monday, idx);
+              const isTodayCol = (dStr === todayStr);
+              return `<td class="${isTodayCol ? 'col-today' : ''}" style="${st.pCount < 2 ? 'color:#be123c;background:#ffe4e6;' : ''}">${st.pCount}人</td>`;
+            }).join('')}
+            <td class="col-edge">${nextMonCount ? `${nextMonCount.pCount}人` : '-'}</td>
+          </tr>
+          <tr class="mid-count-row">
+            <td class="roster-col-idx">中</td>
+            <td class="roster-col-name">中更人數</td>
+            <td class="col-edge">${prevSunCount ? `${prevSunCount.midCount}人` : '-'}</td>
+            ${dayStats.map((st, idx) => {
+              const dStr = addDaysToDateStr(weekObj.monday, idx);
+              const isTodayCol = (dStr === todayStr);
+              return `<td class="${isTodayCol ? 'col-today' : ''}">${st.midCount}人</td>`;
+            }).join('')}
+            <td class="col-edge">${nextMonCount ? `${nextMonCount.midCount}人` : '-'}</td>
+          </tr>
+          <tr class="n-count-row">
+            <td class="roster-col-idx">N</td>
+            <td class="roster-col-name">夜更人數</td>
+            <td class="col-edge">${prevSunCount ? `${prevSunCount.nCount}人` : '-'}</td>
+            ${dayStats.map((st, idx) => {
+              const dStr = addDaysToDateStr(weekObj.monday, idx);
+              const isTodayCol = (dStr === todayStr);
+              return `<td class="${isTodayCol ? 'col-today' : ''}" style="${st.nCount < 2 ? 'color:#be123c;background:#ffe4e6;' : ''}">${st.nCount}人</td>`;
+            }).join('')}
+            <td class="col-edge">${nextMonCount ? `${nextMonCount.nCount}人` : '-'}</td>
+          </tr>
+        `;
+      }
     }
 
     function getStaffListSortedBySurnameStrokes() {
       return [...ALL_KNOWN_STAFF].sort((a, b) => {
-        const sa = SURNAME_STROKES_MAP[a.name.charAt(0)] || 99;
-        const sb = SURNAME_STROKES_MAP[b.name.charAt(0)] || 99;
-        if (sa !== sb) return sa - sb;
+        const surnameA = a.name.charAt(0);
+        const surnameB = b.name.charAt(0);
+        const strokeA = SURNAME_STROKES_MAP[surnameA] || 99;
+        const strokeB = SURNAME_STROKES_MAP[surnameB] || 99;
+        if (strokeA !== strokeB) return strokeA - strokeB;
         return a.name.localeCompare(b.name, 'zh-Hant');
       });
     }
@@ -5343,24 +5388,35 @@
     function renderPredictStaffCardsGrid() {
       const gridEl = document.getElementById('predict-staff-cards-grid');
       if (!gridEl) return;
+
       const sortedStaff = getStaffListSortedBySurnameStrokes();
+      const baseWeek = appState.weeks[ANCHOR_BASE_MONDAY] || DEFAULT_WEEK_DATA[ANCHOR_BASE_MONDAY];
 
       gridEl.innerHTML = sortedStaff.map(st => {
-        const isActive = (st.name === appState.predictSelectedStaffName);
+        const idxInBase = baseWeek.rows.findIndex(r => r.name === st.name);
+        const baseRow = idxInBase >= 0 ? (idxInBase + 1) : 1;
+        const isSelected = (st.name === appState.predictSelectedStaffName);
         return `
           <button type="button"
-                  onclick="selectPredictStaffCard('${st.name}')"
-                  class="staff-stroke-chip ${isActive ? 'active' : ''}">
+                  onclick="selectPredictStaff('${st.name}', ${baseRow})"
+                  class="staff-stroke-chip ${isSelected ? 'active' : ''}"
+                  title="姓名：${st.name}｜基準第 ${baseRow} 行">
             ${st.name}
           </button>
         `;
       }).join('');
+
+      const rowPill = document.getElementById('predict-selected-row-pill');
+      if (rowPill) {
+        rowPill.textContent = `${appState.predictSelectedStaffName} · 基準第 ${appState.predictSelectedBaseRow} 行`;
+      }
     }
 
-    function selectPredictStaffCard(staffName) {
+    function selectPredictStaff(staffName, baseRow) {
       appState.predictSelectedStaffName = staffName;
+      appState.predictSelectedBaseRow = baseRow;
       renderPredictStaffCardsGrid();
-      runRowCyclePrediction(true);
+      runRowCyclePrediction(false);
     }
 
     function collapsePredictQueryPanel() {
@@ -5369,6 +5425,7 @@
       const bar = document.getElementById('predict-query-collapsed-bar');
       if (panel) panel.classList.add('hidden');
       if (bar) bar.classList.remove('hidden');
+      updatePredictCollapsedSummary();
     }
 
     function expandPredictQueryPanel() {
@@ -5379,24 +5436,29 @@
       if (bar) bar.classList.add('hidden');
     }
 
+    function updatePredictCollapsedSummary() {
+      const summaryEl = document.getElementById('predict-collapsed-summary');
+      if (!summaryEl) return;
+      const staffName = appState.predictSelectedStaffName || '陳曦彥';
+      const targetDateStr = appState.predictTargetDate || getTodayLocalStr();
+      const d = parseLocalDate(targetDateStr);
+      const wDays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+      summaryEl.textContent = `👤 ${staffName} ｜ 📅 ${targetDateStr} (${wDays[d.getDay()]})`;
+    }
+
     function initPredictControls() {
-      const todayStr = getTodayLocalStr();
-      const todayObj = parseLocalDate(todayStr);
-
+      const baseWeek = appState.weeks[ANCHOR_BASE_MONDAY] || DEFAULT_WEEK_DATA[ANCHOR_BASE_MONDAY];
+      const defaultIdx = baseWeek.rows.findIndex(r => r.name === '陳曦彥');
       appState.predictSelectedStaffName = '陳曦彥';
-      appState.predictTargetDate = todayStr;
-      appState.predictCalYear = todayObj.getFullYear();
-      appState.predictCalMonth = todayObj.getMonth();
-
+      appState.predictSelectedBaseRow = defaultIdx >= 0 ? (defaultIdx + 1) : 4;
       renderPredictStaffCardsGrid();
       renderPredictCalendar();
-      runRowCyclePrediction(false);
     }
 
     function changePredictCalendarMonth(delta) {
       appState.predictCalMonth += delta;
-      if (appState.predictCalMonth < 0) { appState.predictCalMonth = 11; appState.predictCalYear--; }
-      else if (appState.predictCalMonth > 11) { appState.predictCalMonth = 0; appState.predictCalYear++; }
+      if (appState.predictCalMonth > 11) { appState.predictCalMonth = 0; appState.predictCalYear++; }
+      else if (appState.predictCalMonth < 0) { appState.predictCalMonth = 11; appState.predictCalYear--; }
       renderPredictCalendar();
     }
 
@@ -5406,300 +5468,315 @@
       let startX = 0, startY = 0;
 
       calBox.addEventListener('touchstart', e => {
-        if (e.touches.length === 1) {
-          startX = e.touches[0].clientX;
-          startY = e.touches[0].clientY;
-        }
+        if (!e.touches || e.touches.length !== 1) return;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
       }, { passive: true });
 
       calBox.addEventListener('touchend', e => {
-        if (e.changedTouches.length !== 1) return;
+        if (!e.changedTouches || e.changedTouches.length !== 1) return;
         const dx = e.changedTouches[0].clientX - startX;
         const dy = e.changedTouches[0].clientY - startY;
-        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+        if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.3) {
           if (dx < 0) changePredictCalendarMonth(1);
           else changePredictCalendarMonth(-1);
         }
       }, { passive: true });
     }
 
-    function selectPredictDate(dateStr, shouldAutoCollapse = true) {
-      appState.predictTargetDate = dateStr;
-      const d = parseLocalDate(dateStr);
-      appState.predictCalYear = d.getFullYear();
-      appState.predictCalMonth = d.getMonth();
-      renderPredictCalendar();
-      runRowCyclePrediction(shouldAutoCollapse);
-    }
-
     function renderPredictCalendar() {
-      const y = appState.predictCalYear;
-      const m = appState.predictCalMonth;
+      const y = appState.predictCalYear, m = appState.predictCalMonth;
       document.getElementById('predict-cal-month-title').textContent = `${y}年${m + 1}月`;
       const firstDay = new Date(y, m, 1);
-      const startOffset = (firstDay.getDay() + 6) % 7;
+      const startPad = (firstDay.getDay() + 6) % 7;
       const daysInMonth = new Date(y, m + 1, 0).getDate();
       const grid = document.getElementById('predict-cal-days-grid');
 
       let html = '';
-      for (let i = 0; i < startOffset; i++) html += '<div></div>';
-      for (let day = 1; day <= daysInMonth; day++) {
-        const dStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      for (let i = 0; i < startPad; i++) html += '<div></div>';
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
         const isSel = (dStr === appState.predictTargetDate);
-        const isHol = Boolean(HK_STATUTORY_HOLIDAYS[dStr]);
-        const isSun = (new Date(y, m, day).getDay() === 0);
-        html += `<div onclick="selectPredictDate('${dStr}', true)" class="cal-cell ${isSel ? 'sel' : (isHol ? 'hol' : '')}" style="${!isSel && isSun ? 'color:#be123c;' : ''}">${day}</div>`;
+        const holName = HK_STATUTORY_HOLIDAYS[dStr];
+        let cls = 'cal-cell';
+        if (isSel) cls += ' sel'; else if (holName) cls += ' hol';
+        html += `<div onclick="selectPredictDate('${dStr}')" class="${cls}">${d}</div>`;
       }
       grid.innerHTML = html;
     }
 
-    function getPredict21RowsForWeek(mondayStr) {
-      const expectedRoster = getExpectedRosterForWeek(mondayStr);
-      const existingWeek = appState.weeks[mondayStr];
-      const existingMap = new Map();
+    function selectPredictDate(dStr) {
+      appState.predictTargetDate = dStr;
+      renderPredictCalendar();
+      runRowCyclePrediction(false);
+    }
+
+    function selectPredictDateAndAutoCollapse(dStr) {
+      appState.predictTargetDate = dStr;
+      renderPredictCalendar();
+      runRowCyclePrediction(true);
+    }
+
+    function getPredictedWeek21Table(mondayStr) {
+      const targetMon = getMondayOfDate(mondayStr);
+      const expectedRoster = getExpectedRosterForWeek(targetMon);
+      const existingWeek = appState.weeks[targetMon];
+      const existingByName = new Map();
+
       if (existingWeek && Array.isArray(existingWeek.rows)) {
         existingWeek.rows.forEach(r => {
           const cleanN = normalizeStaffNameForMatch(r.name);
-          if (cleanN) existingMap.set(cleanN, r.duties);
+          if (cleanN) {
+            existingByName.set(cleanN, r.duties.map(d => sanitizeTwoLetterDutyCode(d)));
+          }
         });
       }
 
-      return expectedRoster.map((st, rowIdx) => {
-        const cleanN = normalizeStaffNameForMatch(st.name);
-        const sampleRow = appState.patternSample[rowIdx];
+      const rows = expectedRoster.map((st, idx) => {
+        const cleanStName = normalizeStaffNameForMatch(st.name);
+        const sampleRow = appState.patternSample[idx] || { days: ['', '', '', '', '', '', ''] };
+        const hasDutyListData = existingByName.has(cleanStName);
+        const baseDuties = hasDutyListData ? existingByName.get(cleanStName) : sampleRow.days;
 
-        const days = Array.from({ length: 7 }, (_, dIdx) => {
-          const dStr = addDaysToDateStr(mondayStr, dIdx);
-
-          const alDuty = getAnnualLeaveOverrideDutyForStaff(st.name, dStr);
-          if (alDuty) return alDuty;
-
-          if (cleanN && existingMap.has(cleanN)) {
-            const eff = getEffectiveDutyWithPuSlSub(dStr, st.name);
+        const mergedDuties = Array.from({ length: 7 }, (_, dIdx) => {
+          const dtStr = addDaysToDateStr(targetMon, dIdx);
+          if (hasDutyListData) {
+            const eff = getEffectiveDutyWithPuSlSub(dtStr, cleanStName);
             if (eff.code) return eff.code;
           }
-
-          if (cleanN === '謝小曼') return '';
-
-          const rawSample = sampleRow ? sampleRow.days[dIdx] : '';
-          return sanitizeTwoLetterDutyCode(rawSample);
+          const rawDuty = sanitizeTwoLetterDutyCode(baseDuties[dIdx] || '');
+          const alDuty = getAnnualLeaveOverrideDutyForStaff(cleanStName, dtStr);
+          if (alDuty) return alDuty;
+          return rawDuty;
         });
 
         return {
-          row: rowIdx + 1,
+          rowNum: idx + 1,
           name: st.name,
-          days
+          isFromDutyList: hasDutyListData,
+          duties: mergedDuties
         };
       });
-    }
-
-    function predictStaffDutyOnDate(staffName, targetDateStr) {
-      const cleanName = normalizeStaffNameForMatch(staffName);
-      const targetMonday = getMondayOfDate(targetDateStr);
-      const targetDate = parseLocalDate(targetDateStr);
-      const dayIdx = (targetDate.getDay() + 6) % 7;
-
-      const baseMon = parseLocalDate(ANCHOR_BASE_MONDAY);
-      const targetMon = parseLocalDate(targetMonday);
-      const weeksDiff = Math.round((targetMon - baseMon) / (7 * 24 * 60 * 60 * 1000));
-
-      const baseIdx = MASTER_21_ROTATION.findIndex(x => normalizeStaffNameForMatch(x.name) === cleanName);
-      const effectiveIdx = baseIdx === -1 ? 0 : ((baseIdx + weeksDiff) % 21 + 21) % 21;
-      const effectiveRowNum = effectiveIdx + 1;
-
-      const weekRows = getPredict21RowsForWeek(targetMonday);
-      const foundRow = weekRows[effectiveIdx];
-      const predictedCode = foundRow ? foundRow.days[dayIdx] : '';
 
       return {
-        code: predictedCode,
-        effectiveRowNum,
-        weeksDiff,
-        isReserve: effectiveRowNum >= 18
+        mondayStr: targetMon,
+        hasDutyListOverride: Boolean(existingWeek),
+        rows
       };
     }
 
-    function isOffOrHolidayCodeForPanel(code) {
-      const c = unwrapBracketDuty(sanitizeTwoLetterDutyCode(code)).toUpperCase();
-      return c === 'O' || c === 'WO' || c === 'OW' || c === 'SH' || c === 'PH' || c === 'AL' || c === 'SL' || c.startsWith('SH/') || c.startsWith('SL/');
+    function getSingleDayPredictionForStaff(staffName, targetDateStr) {
+      const targetMon = getMondayOfDate(targetDateStr);
+      const d = parseLocalDate(targetDateStr);
+      const dayIdx = (d.getDay() + 6) % 7;
+      const weekTable = getPredictedWeek21Table(targetMon);
+      const found = weekTable.rows.find(r => r.name === staffName);
+      if (!found) return { rowNum: 1, dutyCode: '-', isFromDutyList: false };
+      return {
+        rowNum: found.rowNum,
+        dutyCode: found.duties[dayIdx] || '-',
+        isFromDutyList: found.isFromDutyList
+      };
     }
 
-    function getOffCodeDescription(code) {
-      const c = unwrapBracketDuty(sanitizeTwoLetterDutyCode(code)).toUpperCase();
-      if (c === 'O') return '例休 (O)';
-      if (c === 'WO') return '週休 (WO)';
-      if (c === 'OW') return '補假 (OW)';
-      if (c === 'AL') return '年假 (AL)';
-      if (c === 'SH') return '勞工假 (SH)';
-      if (c.startsWith('SH/')) return `假/替 (${code})`;
-      if (c === 'PH') return '公眾假 (PH)';
-      if (c === 'SL' || c.startsWith('SL/')) return `病假 (${code})`;
-      return code;
-    }
+    function renderPredictOffStaffCards(weekTable, targetDayIdx, targetDateStr, targetStaffName) {
+      const titleEl = document.getElementById('predict-off-staff-title');
+      const countEl = document.getElementById('predict-off-staff-count');
+      const cardsEl = document.getElementById('predict-off-staff-cards');
+      if (!titleEl || !countEl || !cardsEl) return;
 
-    function runRowCyclePrediction(shouldAutoCollapse = false) {
-      const staffName = appState.predictSelectedStaffName || '陳曦彥';
-      const targetDateStr = appState.predictTargetDate || getTodayLocalStr();
-      const targetDate = parseLocalDate(targetDateStr);
+      const dObj = parseLocalDate(targetDateStr);
       const wDays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
-      const targetDayIdx = (targetDate.getDay() + 6) % 7;
+      titleEl.textContent = `🏖️ ${targetDateStr}（${wDays[dObj.getDay()]}）休假 / 假期同事`;
 
-      const baseRoster = getExpectedRosterForWeek(ANCHOR_BASE_MONDAY);
-      const baseRowIdx = baseRoster.findIndex(x => x.name === staffName);
-      const baseRowNum = baseRowIdx !== -1 ? baseRowIdx + 1 : 4;
-      appState.predictSelectedBaseRow = baseRowNum;
+      const offList = weekTable.rows
+        .map(r => ({
+          rowNum: r.rowNum,
+          name: r.name,
+          code: (r.duties[targetDayIdx] || '').trim()
+        }))
+        .filter(item => item.name && isPredictOffBadgeCode(item.code));
 
-      const rowPill = document.getElementById('predict-selected-row-pill');
-      if (rowPill) rowPill.textContent = `基準第 ${baseRowNum} 行`;
+      countEl.textContent = `${offList.length}人`;
 
-      const res = predictStaffDutyOnDate(staffName, targetDateStr);
-      document.getElementById('locked-current-week-label').textContent = `基準週（${ANCHOR_BASE_MONDAY}）：${staffName} 位於第 ${baseRowNum} 行`;
-
-      const collapsedSummaryEl = document.getElementById('predict-collapsed-summary');
-      if (collapsedSummaryEl) {
-        collapsedSummaryEl.textContent = `👤 ${staffName}（基準第${baseRowNum}行） · 📅 ${targetDateStr}（${wDays[targetDate.getDay()]}） · 預測：${res.code || '空白'}`;
+      if (!offList.length) {
+        cardsEl.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:11px;padding:4px;">當日無休假或假期同事</div>`;
+        return;
       }
 
-      document.getElementById('reserve-row-notice').classList.toggle('hidden', !res.isReserve);
+      const swapMsgForTargetDate = build118SwapWhatsAppMessage(targetDateStr);
 
-      const holText = HK_STATUTORY_HOLIDAYS[targetDateStr] ? ` · <span style="color:#fda4af;">法定假期：${HK_STATUTORY_HOLIDAYS[targetDateStr]}</span>` : '';
-      document.getElementById('predict-single-result').innerHTML = `
-        <div>
-          <div style="font-size:11px;color:#5eead4;">目標日：${targetDateStr}（${wDays[targetDate.getDay()]}）${holText}</div>
-          <div style="font-size:15px;font-weight:700;margin-top:2px;">${staffName} <span style="font-size:11px;color:#94a3b8;">(該週第 ${res.effectiveRowNum} 行 · 基準第 ${baseRowNum} 行順延 ${res.weeksDiff} 週)</span></div>
-        </div>
-        <div class="result-code duty-font">${res.code || '空白'}</div>
-      `;
-
-      const targetWeekMon = getMondayOfDate(targetDateStr);
-      const isDutyListCovered = Boolean(appState.weeks[targetWeekMon]);
-      document.getElementById('predict-colleagues-title').textContent =
-        `該週（${targetWeekMon}）21 行預測更期表${isDutyListCovered ? '（已套用 DutyList 實際更期）' : '（21行規律樣本＋大假表預測）'}`;
-
-      const prevSunDateStr = addDaysToDateStr(targetWeekMon, -1);
-      const nextMonDateStr = addDaysToDateStr(targetWeekMon, 7);
-      const prevSunD = parseLocalDate(prevSunDateStr);
-      const nextMonD = parseLocalDate(nextMonDateStr);
-      document.getElementById('pred-th-prev-sun').innerHTML = `上日<br><span style="font-size:8.5px;">${prevSunD.getDate()}/${prevSunD.getMonth() + 1}</span>`;
-      document.getElementById('pred-th-next-mon').innerHTML = `下一<br><span style="font-size:8.5px;">${nextMonD.getDate()}/${nextMonD.getMonth() + 1}</span>`;
-
-      const wNames = ['一', '二', '三', '四', '五', '六', '日'];
-      for (let i = 0; i < 7; i++) {
-        const dStr = addDaysToDateStr(targetWeekMon, i);
-        const d = parseLocalDate(dStr);
-        const th = document.getElementById(`pred-th-day-${i}`);
-        const isColHl = (i === targetDayIdx);
-        th.classList.toggle('pred-col-hl', isColHl);
-        th.onclick = () => selectPredictDate(dStr, false);
-        const dateColor = isColHl ? '#fff' : (HK_STATUTORY_HOLIDAYS[dStr] || i === 6 ? '#be123c' : '#334155');
-        th.innerHTML = `<span style="color:${dateColor};">${wNames[i]}<br><span style="font-size:8.5px;">${d.getDate()}/${d.getMonth() + 1}</span></span>`;
-      }
-
-      const prevWeekMon = addDaysToDateStr(targetWeekMon, -7);
-      const nextWeekMon = addDaysToDateStr(targetWeekMon, 7);
-      const prevWeekRows = getPredict21RowsForWeek(prevWeekMon);
-      const currWeekRows = getPredict21RowsForWeek(targetWeekMon);
-      const nextWeekRows = getPredict21RowsForWeek(nextWeekMon);
-
-      const offStaffToday = [];
-      currWeekRows.forEach(r => {
-        const dCode = r.days[targetDayIdx] || '';
-        if (isOffOrHolidayCodeForPanel(dCode)) {
-          offStaffToday.push({
-            row: r.row,
-            name: r.name,
-            code: dCode,
-            desc: getOffCodeDescription(dCode),
-            isTargetPerson: (r.name === staffName)
-          });
-        }
-      });
-
-      const offTitleEl = document.getElementById('predict-off-staff-title');
-      const offCountEl = document.getElementById('predict-off-staff-count');
-      const offCardsEl = document.getElementById('predict-off-staff-cards');
-      if (offTitleEl && offCountEl && offCardsEl) {
-        offTitleEl.textContent = `🏖️ ${targetDateStr}（${wDays[targetDate.getDay()]}）休假 / 假期同事`;
-        offCountEl.textContent = `${offStaffToday.length}人`;
-        if (!offStaffToday.length) {
-          offCardsEl.innerHTML = `<div style="grid-column:1/-1;font-size:11px;color:#94a3b8;text-align:center;padding:4px;">當日暫無休假 / 假期同事</div>`;
-        } else {
-          offCardsEl.innerHTML = offStaffToday.map(item => `
-            <div class="off-staff-card" style="${item.isTargetPerson ? 'border:2px solid #0d9488;background:#f0fdfa;' : ''}">
-              <div class="off-staff-left">
-                <span class="off-staff-idx">${item.row}.</span>
-                ${renderWhatsAppStaffLinkHtml(item.name, { extraClass: 'off-staff-name-slot' })}
-              </div>
-              <span class="cell-pill duty-font ${getCellStyleClass(item.code)}" style="width:auto;padding:1px 6px;font-size:10px;flex-shrink:0;">${item.desc}</span>
-            </div>
-          `).join('');
-        }
-      }
-
-      const tbody = document.getElementById('predict-21rows-tbody');
-      tbody.innerHTML = currWeekRows.map(r => {
-        const isRowHl = (r.name === staffName);
-        const isFullWeekAl = isRowFullWeekAnnualLeave(r.days);
-        const prevFound = prevWeekRows.find(x => x.name === r.name);
-        const prevSunCode = prevFound ? prevFound.days[6] : '';
-        const nextFound = nextWeekRows.find(x => x.name === r.name);
-        const nextMonCode = nextFound ? nextFound.days[0] : '';
-
-        const daysCells = r.days.map((dCode, dIdx) => {
-          const isColHl = (dIdx === targetDayIdx);
-          const dStr = addDaysToDateStr(targetWeekMon, dIdx);
-          return `<td onclick="selectPredictDate('${dStr}', false)" class="pred-col-day duty-font ${isColHl ? 'pred-col-hl' : ''}">
-            <span class="pred-pill ${getCellStyleClass(dCode)}">${dCode || '-'}</span>
-          </td>`;
-        }).join('');
+      cardsEl.innerHTML = offList.map(item => {
+        const isSel = (item.name === targetStaffName);
+        const isAl = unwrapBracketDuty(item.code).toUpperCase() === 'AL';
+        const pillCls = isAl ? 'st-al' : 'st-leave';
+        const waLinkHtml = renderWhatsAppStaffLinkHtml(item.name, {
+          messageText: swapMsgForTargetDate,
+          extraClass: 'off-staff-name-slot',
+          extraStyle: isSel ? 'color:#0f766e;' : 'color:#1e293b;',
+          title: `點擊開啟 ${item.name} 的 WhatsApp 並帶入：「${swapMsgForTargetDate}」`
+        });
 
         return `
-          <tr class="${isRowHl ? 'pred-row-hl' : ''} ${isFullWeekAl ? 'al-full-week-row' : ''}">
-            <td class="pred-col-idx">${r.row}</td>
-            <td class="pred-col-name">${renderWhatsAppStaffLinkHtml(r.name)}</td>
-            <td class="pred-col-edge duty-font">
-              <div class="pred-edge-wrap">
-                <span class="pred-pill ${getCellStyleClass(prevSunCode)}">${prevSunCode || '-'}</span>
-                <span class="pred-edge-tag">上日</span>
-              </div>
-            </td>
-            ${daysCells}
-            <td class="pred-col-edge duty-font">
-              <div class="pred-edge-wrap">
-                <span class="pred-pill ${getCellStyleClass(nextMonCode)}">${nextMonCode || '-'}</span>
-                <span class="pred-edge-tag">下一</span>
-              </div>
-            </td>
-          </tr>
+          <div class="off-staff-card" style="${isSel ? 'border:2px solid #0d9488;background:#f0fdfa;' : ''}">
+            <div class="off-staff-left">
+              <span class="off-staff-idx">${item.rowNum}.</span>
+              ${waLinkHtml}
+            </div>
+            <span class="code-badge ${pillCls} duty-font" style="font-size:10px;padding:1px 5px;">${item.code}</span>
+          </div>
         `;
       }).join('');
+    }
 
-      document.getElementById('predict-two-weeks-title').textContent = `${staffName} · 目標週及下週更期月曆`;
-      const week1Mon = targetWeekMon;
-      const week2Mon = addDaysToDateStr(week1Mon, 7);
+    function runRowCyclePrediction(autoCollapsePanel = false) {
+      const targetDateStr = appState.predictTargetDate || getTodayLocalStr();
+      const targetStaffName = appState.predictSelectedStaffName || '陳曦彥';
 
-      const renderCalendarWeekRow = (monStr) => {
-        let cells = '';
+      document.getElementById('locked-current-week-label').textContent =
+        `基準更期週期：${ANCHOR_BASE_MONDAY}（第 1 行黃詩琪 … 第 15 行謝小曼 → 第 16 行侯嘉敏 … 第 21 行黃雅倩）`;
+
+      const targetMon = getMondayOfDate(targetDateStr);
+      const targetDateObj = parseLocalDate(targetDateStr);
+      const targetDayIdx = (targetDateObj.getDay() + 6) % 7;
+
+      const weekTable = getPredictedWeek21Table(targetMon);
+      const targetRowObj = weekTable.rows.find(r => r.name === targetStaffName) || weekTable.rows[0];
+      const rotatedRowNum = targetRowObj ? targetRowObj.rowNum : 1;
+      const predictedDutyCode = targetRowObj ? (targetRowObj.duties[targetDayIdx] || '-') : '-';
+      const isFromDutyList = Boolean(targetRowObj && targetRowObj.isFromDutyList);
+
+      document.getElementById('reserve-row-notice').classList.toggle('hidden', rotatedRowNum < 18);
+
+      const wDays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+      const wShort = ['日', '一', '二', '三', '四', '五', '六'];
+      const holName = HK_STATUTORY_HOLIDAYS[targetDateStr];
+
+      const sourceBadgeText = isFromDutyList
+        ? `<span style="background:#059669;color:#fff;padding:1px 6px;border-radius:4px;font-size:10px;">來源：DutyList 實際更期</span>`
+        : `<span style="background:#0284c7;color:#fff;padding:1px 6px;border-radius:4px;font-size:10px;">來源：21行循環規律＋大假表</span>`;
+
+      document.getElementById('predict-single-result').innerHTML = `
+        <div>
+          <div style="font-size:11px;color:#5eead4;font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span>目標週期：${targetMon} 週 · 輪轉至第 ${rotatedRowNum} 行</span>
+            ${sourceBadgeText}
+          </div>
+          <div style="font-size:14px;font-weight:700;margin-top:3px;">
+            ${targetStaffName} ｜ ${targetDateStr}（${wDays[targetDateObj.getDay()]}）
+            ${holName ? `<span style="background:#f43f5e;font-size:10px;padding:1px 5px;border-radius:4px;margin-left:4px;">${holName}</span>` : ''}
+          </div>
+        </div>
+        <div class="result-code duty-font">${predictedDutyCode}</div>
+      `;
+
+      const prevSunDateStr = addDaysToDateStr(targetMon, -1);
+      const prevSunTable = getPredictedWeek21Table(getMondayOfDate(prevSunDateStr));
+      const nextMonDateStr = addDaysToDateStr(targetMon, 7);
+      const nextMonTable = getPredictedWeek21Table(nextMonDateStr);
+
+      const thPrevSun = document.getElementById('pred-th-prev-sun');
+      if (thPrevSun) {
+        thPrevSun.innerHTML = `上日<br><span style="font-size:9px;font-weight:700;">${formatDateToDdMm(prevSunDateStr)}</span>`;
+      }
+      const thNextMon = document.getElementById('pred-th-next-mon');
+      if (thNextMon) {
+        thNextMon.innerHTML = `下一<br><span style="font-size:9px;font-weight:700;">${formatDateToDdMm(nextMonDateStr)}</span>`;
+      }
+
+      for (let i = 0; i < 7; i++) {
+        const dtStr = addDaysToDateStr(targetMon, i);
+        const thEl = document.getElementById(`pred-th-day-${i}`);
+        if (thEl) {
+          thEl.classList.toggle('pred-col-hl', i === targetDayIdx);
+          thEl.innerHTML = `${wShort[(i + 1) % 7]}<br><span style="font-size:9px;font-weight:700;">${formatDateToDdMm(dtStr)}</span>`;
+        }
+      }
+
+      document.getElementById('predict-colleagues-title').textContent =
+        `${targetMon} 至 ${addDaysToDateStr(targetMon, 6)}（21 行預測更期表${weekTable.hasDutyListOverride ? ' · 已套用 DutyList 規則覆蓋' : ''}）`;
+
+      renderPredictOffStaffCards(weekTable, targetDayIdx, targetDateStr, targetStaffName);
+
+      const tbody = document.getElementById('predict-21rows-tbody');
+      if (tbody) {
+        tbody.innerHTML = weekTable.rows.map(r => {
+          const isTargetRow = (r.name === targetStaffName);
+          const isFullAlWeek = isRowFullWeekAnnualLeave(r.duties);
+          const prevSunObj = prevSunTable.rows.find(x => x.name === r.name);
+          const prevSunCode = prevSunObj ? prevSunObj.duties[6] : '-';
+          const nextMonObj = nextMonTable.rows.find(x => x.name === r.name);
+          const nextMonCode = nextMonObj ? nextMonObj.duties[0] : '-';
+
+          const dayCellsHtml = r.duties.map((dCode, dIdx) => {
+            const dtStr = addDaysToDateStr(targetMon, dIdx);
+            const isTargetCol = (dIdx === targetDayIdx);
+            const pillCls = getDutyBadgeClass(dCode);
+            return `
+              <td onclick="selectPredictDateAndAutoCollapse('${dtStr}')"
+                  class="pred-col-day ${isTargetCol ? 'pred-col-hl' : ''} duty-font"
+                  title="點擊切換查詢日期為 ${dtStr}（並自動收起月曆）">
+                <span class="pred-pill ${pillCls}">${dCode || '-'}</span>
+              </td>
+            `;
+          }).join('');
+
+          const trClasses = [];
+          if (isFullAlWeek) trClasses.push('al-full-week-row');
+          if (isTargetRow) trClasses.push('pred-row-hl');
+
+          return `
+            <tr class="${trClasses.join(' ')}">
+              <td class="pred-col-idx">${r.rowNum}</td>
+              <td class="pred-col-name">${r.name}</td>
+              <td class="pred-col-edge duty-font">
+                <div class="pred-edge-wrap">
+                  <span class="pred-edge-tag">上日</span>
+                  <span class="pred-pill ${getDutyBadgeClass(prevSunCode)}">${prevSunCode || '-'}</span>
+                </div>
+              </td>
+              ${dayCellsHtml}
+              <td class="pred-col-edge duty-font">
+                <div class="pred-edge-wrap">
+                  <span class="pred-edge-tag">下一</span>
+                  <span class="pred-pill ${getDutyBadgeClass(nextMonCode)}">${nextMonCode || '-'}</span>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      const twoWeeksTitle = document.getElementById('predict-two-weeks-title');
+      if (twoWeeksTitle) {
+        twoWeeksTitle.textContent = `${targetStaffName} · 兩星期更期月曆（${targetMon} 至 ${addDaysToDateStr(targetMon, 13)}）`;
+      }
+
+      let twoWeeksHtml = '';
+      for (let wk = 0; wk < 2; wk++) {
+        let rowHtml = '<div class="grid-7">';
         for (let i = 0; i < 7; i++) {
-          const dStr = addDaysToDateStr(monStr, i);
-          const dObj = parseLocalDate(dStr);
-          const p = predictStaffDutyOnDate(staffName, dStr);
-          const isTarget = (dStr === targetDateStr);
-          const isHol = Boolean(HK_STATUTORY_HOLIDAYS[dStr]);
-          cells += `
-            <div onclick="selectPredictDate('${dStr}', false)" style="cursor:pointer;" class="day7-card ${isTarget ? 'target' : (isHol ? 'hol' : '')}">
-              <div style="font-size:10px;font-weight:700;color:${isHol || i === 6 ? '#be123c' : '#334155'};">${dObj.getDate()}/${dObj.getMonth() + 1}</div>
-              <div class="duty-font" style="margin-top:3px;"><span class="cell-pill ${getCellStyleClass(p.code)}">${p.code || '-'}</span></div>
+          const dtStr = addDaysToDateStr(targetMon, wk * 7 + i);
+          const dtObj = parseLocalDate(dtStr);
+          const singlePred = getSingleDayPredictionForStaff(targetStaffName, dtStr);
+          const isTarget = (dtStr === targetDateStr);
+          const hol = HK_STATUTORY_HOLIDAYS[dtStr];
+          const mmdd = `${dtObj.getMonth() + 1}/${dtObj.getDate()}`;
+          rowHtml += `
+            <div onclick="selectPredictDateAndAutoCollapse('${dtStr}')" class="day7-card ${isTarget ? 'target' : (hol ? 'hol' : '')}" style="cursor:pointer;">
+              <div style="font-size:10px;color:#475569;font-weight:700;">${mmdd}</div>
+              ${hol ? `<div style="font-size:8.5px;color:#be123c;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${hol}</div>` : ''}
+              <div class="duty-font" style="margin-top:3px;font-size:11px;padding:2px 0;border-radius:4px;background:${isTarget ? '#0f766e' : '#e2e8f0'};color:${isTarget ? '#fff' : '#0f172a'};">${singlePred.dutyCode}</div>
             </div>
           `;
         }
-        return `<div class="grid-7">${cells}</div>`;
-      };
+        rowHtml += '</div>';
+        twoWeeksHtml += rowHtml;
+      }
+      document.getElementById('predict-two-weeks-calendar').innerHTML = twoWeeksHtml;
 
-      document.getElementById('predict-two-weeks-calendar').innerHTML =
-        renderCalendarWeekRow(week1Mon) + renderCalendarWeekRow(week2Mon);
-
-      if (shouldAutoCollapse) {
+      updatePredictCollapsedSummary();
+      if (autoCollapsePanel) {
         collapsePredictQueryPanel();
       }
     }
@@ -5708,7 +5785,6 @@
       renderTodayView();
       renderRosterTable();
       render2027AlTable();
-      runRowCyclePrediction(false);
     }
 
     window.addEventListener('DOMContentLoaded', initApp);
