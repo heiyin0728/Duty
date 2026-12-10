@@ -88,7 +88,7 @@ window.EXTERNAL_WEEK_DATA = {
       { row: 3,  name: '黃雅倩', duties: ['Aa',     'Ne',     'O',      'Ac',     'Pe',   'Ec',     'WO'] },
       { row: 4,  name: '黃詩琪', duties: ['WO',     'Aa',     'Ne',     'O',      '9-6',  'Pu',     'Pa'] },
       { row: 5,  name: '李嘉琪', duties: ['11-8',   'WO',     'Aa',     'Ne',     'O',    'OW',     'Pe'] },
-      { row: 6,  name: '梅潔瑜', duties: ['9-6',    'Ac',     'O',      'Aa',     'Ne',   'WO',     'Ad'] },
+      { row: 6,  name: '梅潔瑜', duties: ['9-6',    'Ac',     'O',      'Aa',     'Ne',   'Na',     'WO'] },
       { row: 7,  name: '陳曦彥', duties: ['Pa',     'Ed',     'SH',     'WO',     'Aa',   'Ne',     'O'] },
       { row: 8,  name: '關鉦',   duties: ['WO',     'O',      'Ec',     'Ed',     '11-8', 'Aa',     'Ne'] },
       { row: 9,  name: '吳愷欣', duties: ['AL',     'AL',     'AL',     'AL',     'AL',   'WO',     'O'] },
