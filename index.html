@@ -549,9 +549,49 @@
     .col-edge { background: #fffbeb !important; }
     .col-day { cursor: pointer; }
     .col-day:hover { background: #f0fdfa; }
-    .col-day.pending-dirty-cell {
-      background: #fef3c7 !important;
-      box-shadow: inset 0 0 0 2px #f59e0b;
+    /* DutyList 專用：點按日期／數字多選高亮全欄／全列（只限 DutyList 表格） */
+    #roster-swipe-container th.roster-date-header,
+    #roster-swipe-container td.roster-row-number {
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #roster-swipe-container th.roster-date-header:hover,
+    #roster-swipe-container td.roster-row-number:hover { background: #fef9c3 !important; }
+    #roster-swipe-container table.roster-tbl tr.roster-row-hl > td {
+      background: #fef9c3 !important;
+      border-top: 2px solid #eab308 !important;
+      border-bottom: 2px solid #eab308 !important;
+    }
+    #roster-swipe-container table.roster-tbl tr.roster-row-hl > td.roster-col-idx,
+    #roster-swipe-container table.roster-tbl tr.roster-row-hl > td.roster-col-name {
+      background: #fde047 !important;
+      color: #713f12 !important;
+      font-weight: 800;
+    }
+    #roster-swipe-container table.roster-tbl th.roster-col-hl {
+      background: #ca8a04 !important;
+      color: #fff !important;
+    }
+    #roster-swipe-container table.roster-tbl td.roster-col-hl {
+      background: #fef9c3 !important;
+      border-left: 2px solid #eab308 !important;
+      border-right: 2px solid #eab308 !important;
+    }
+    #roster-swipe-container table.roster-tbl tr.roster-row-hl > td.roster-col-hl {
+      background: #fde047 !important;
+      box-shadow: inset 0 0 0 1.5px #ca8a04;
+    }
+    #roster-swipe-container table.roster-tbl td.roster-row-number.roster-row-selected {
+      background: #eab308 !important;
+      color: #fff !important;
+      font-weight: 800;
+    }
+    /* DutyList 專用：已更改更期以紅框標示（確認儲存後保留至重新整理頁面） */
+    #roster-swipe-container .col-day.pending-dirty-cell,
+    #roster-swipe-container .col-day.changed-duty-cell {
+      background: #fff1f2 !important;
+      box-shadow: inset 0 0 0 2.5px #dc2626 !important;
     }
     th.col-today { background: #0f766e !important; color: #fff !important; }
     td.col-today { background: #ecfdf5 !important; border-left: 1.5px solid #0d9488 !important; border-right: 1.5px solid #0d9488 !important; }
@@ -1121,7 +1161,7 @@
           <a href="https://docs.google.com/spreadsheets/d/17wae7UwtU93GSEDcq-tZ1Uptj3mL2hEaxYcKSTvePD4/edit?usp=drivesdk" target="_blank" rel="noopener noreferrer" class="btn-sm" style="background:#eff6ff;color:#1d4ed8;border-color:#93c5fd;">調更</a>
         </div>
         <div style="font-size:11px;color:#475569;font-weight:600;width:100%;">
-          僅顯示已上載更期之星期 · 點擊任何一格可修改更期或互調；當日寫 N 代表前一夜 22:30 開工、當朝 07:18 放工
+          僅顯示已上載更期之星期 · 點按日期多選高亮全欄、點按左邊數字多選高亮全列，再點一次取消該行／欄；點擊更期格可修改或互調，更改後以紅框標示；當日寫 N 代表前一夜 22:30 開工、當朝 07:18 放工
         </div>
       </div>
 
@@ -1141,17 +1181,17 @@
         <table class="roster-tbl">
           <thead>
             <tr>
-              <th class="roster-col-idx">#</th>
+              <th class="roster-col-idx roster-date-header" onclick="clearRosterHighlight()" title="點按取消所有高亮">#</th>
               <th class="roster-col-name">姓名</th>
-              <th id="th-prev-sun" class="col-edge">上日</th>
-              <th id="th-day-0" class="col-day">一</th>
-              <th id="th-day-1" class="col-day">二</th>
-              <th id="th-day-2" class="col-day">三</th>
-              <th id="th-day-3" class="col-day">四</th>
-              <th id="th-day-4" class="col-day">五</th>
-              <th id="th-day-5" class="col-day">六</th>
-              <th id="th-day-6" class="col-day" style="color:#be123c;">日</th>
-              <th id="th-next-mon" class="col-edge">下一</th>
+              <th id="th-prev-sun" class="col-edge roster-date-header" onclick="toggleRosterColumnHighlight(2)" title="點按多選高亮全欄，再點一次取消">上日</th>
+              <th id="th-day-0" class="col-day roster-date-header" onclick="toggleRosterColumnHighlight(3)" title="點按多選高亮全欄，再點一次取消">一</th>
+              <th id="th-day-1" class="col-day roster-date-header" onclick="toggleRosterColumnHighlight(4)" title="點按多選高亮全欄，再點一次取消">二</th>
+              <th id="th-day-2" class="col-day roster-date-header" onclick="toggleRosterColumnHighlight(5)" title="點按多選高亮全欄，再點一次取消">三</th>
+              <th id="th-day-3" class="col-day roster-date-header" onclick="toggleRosterColumnHighlight(6)" title="點按多選高亮全欄，再點一次取消">四</th>
+              <th id="th-day-4" class="col-day roster-date-header" onclick="toggleRosterColumnHighlight(7)" title="點按多選高亮全欄，再點一次取消">五</th>
+              <th id="th-day-5" class="col-day roster-date-header" onclick="toggleRosterColumnHighlight(8)" title="點按多選高亮全欄，再點一次取消">六</th>
+              <th id="th-day-6" class="col-day roster-date-header" onclick="toggleRosterColumnHighlight(9)" style="color:#be123c;" title="點按多選高亮全欄，再點一次取消">日</th>
+              <th id="th-next-mon" class="col-edge roster-date-header" onclick="toggleRosterColumnHighlight(10)" title="點按多選高亮全欄，再點一次取消">下一</th>
             </tr>
           </thead>
           <tbody id="roster-table-body"></tbody>
@@ -1592,8 +1632,248 @@
     </div>
   </div>
 
-  <!-- 引入外部更期資料檔 duty-data.js -->
-  <script src="duty-data.js"></script>
+  <!-- 更期資料（原 duty-data.js，已並入本檔案，無需外部檔案） -->
+  <script>
+// QEH AED Duty System - 每週更期資料（原 duty-data.js，已並入 index.html）
+// 日後新增更期，於下方物件加入新的星期一日期（如 '2027-01-18': { ... }）即可。
+
+window.EXTERNAL_WEEK_DATA = {
+  '2026-11-16': {
+    monday: '2026-11-16',
+    rows: [
+      { row: 1,  name: '黃詩琪', duties: ['9-6',  'Ec',   'Ec',   '11-8', 'WO',   'O',    'Aa'] },
+      { row: 2,  name: '李嘉琪', duties: ['Na',   'OW',   'OW',   'OW',   'OW',   'WO',   'O'] },
+      { row: 3,  name: '梅潔瑜', duties: ['Aa',   'Ne',   'O',    'Ae',   'Na',   'Ac',   'WO'] },
+      { row: 4,  name: '陳曦彥', duties: ['Ad',   'Aa',   'Ne',   'WO',   'Aa',   'Pa',   'O'] },
+      { row: 5,  name: '關鉦',   duties: ['11-8', 'WO',   'Aa',   'Ne',   'O',    'Ec',   'Pe'] },
+      { row: 6,  name: '吳愷欣', duties: ['Ed',   'Pe',   '9-6',  'Aa',   'Ne',   'WO',   'O'] },
+      { row: 7,  name: '吳媛',   duties: ['Ae',   'Na',   'O',    'Pa',   'WO',   'Ne',   'Pa'] },
+      { row: 8,  name: '吳珈翹', duties: ['AL',   'AL',   'AL',   'AL',   'AL',   'WO',   'O'] },
+      { row: 9,  name: '黃愛萍', duties: ['O',    'Pa',   '11-8', 'Ad',   'Pu',   'WO',   'Ed'] },
+      { row: 10, name: '王曉雯', duties: ['AL',   'AL',   'AL',   'AL',   'AL',   'WO',   'O'] },
+      { row: 11, name: '丘飛鵬', duties: ['Pa',   'Ed',   'Pe',   'O',    'Ec',   '11-8', 'WO'] },
+      { row: 12, name: '謝玉連', duties: ['AL',   'Ae',   'Na',   '9-6',  'O',    'Ae',   'Na'] },
+      { row: 13, name: '朱翠君', duties: ['WO',   '11-8', 'Ae',   'Na',   'O',    'Ad',   'Ec'] },
+      { row: 14, name: '張麗',   duties: ['Pe',   'Pu',   'WO',   'O',    'Pa',   'Pe',   'Ac'] },
+      { row: 15, name: '謝小曼', duties: ['',     '',     '',     '',     '',     '',     ''] },
+      { row: 16, name: '侯嘉敏', duties: ['O',    'Ad',   'Ed',   'Ed',   'Ed',   'Ed',   'WO'] },
+      { row: 17, name: '馮玉琼', duties: ['O',    'Ac',   'Ac',   'Pu',   'Ad',   'WO',   'Aa'] },
+      { row: 18, name: '馮嘉錂', duties: ['O',    '9-6',  'Pa',   'Ec',   '11-8', 'WO',   'Ad'] },
+      { row: 19, name: '蘇靖珊', duties: ['Ec',   'WO',   'SH',   'SH',   'Ac',   'Aa',   'Ne'] },
+      { row: 20, name: '葉曉彤', duties: ['Ac',   'WO',   'SH',   'Ac',   'Ae',   'Na',   'O'] },
+      { row: 21, name: '黃雅倩', duties: ['Ne',   'O',    'Ad',   'Pe',   'Pa',   'WO',   '11-8'] }
+    ]
+  },
+  '2026-11-23': {
+    monday: '2026-11-23',
+    rows: [
+      { row: 1,  name: '黃雅倩', duties: ['11-8', 'Ec',   'Pu',   'O',    'WO',   'Ad',   'Ec'] },
+      { row: 2,  name: '黃詩琪', duties: ['Na',   'O',    'Ec',   '11-8', 'Ad',   'WO',   'SH'] },
+      { row: 3,  name: '李嘉琪', duties: ['AL',   'AL',   'AL',   'AL',   'AL',   'WO',   'O'] },
+      { row: 4,  name: '梅潔瑜', duties: ['Ad',   'Aa',   'Ne',   'WO',   'O',    'SH',   'Ac'] },
+      { row: 5,  name: '陳曦彥', duties: ['Ec',   'WO',   'Aa',   'Ne',   'O',    'Ac',   'Pe'] },
+      { row: 6,  name: '關鉦',   duties: ['Ed',   'SH',   'O',    'Aa',   'Ne',   'WO',   'Ad'] },
+      { row: 7,  name: '吳愷欣', duties: ['Pa',   'Ed',   'WO',   'Ad',   'Aa',   'Ne',   'O'] },
+      { row: 8,  name: '吳媛',   duties: ['WO',   'Ac',   'O',    'Pe',   'Pa',   '11-8', 'SH'] },
+      { row: 9,  name: '吳珈翹', duties: ['AL',   'AL',   'AL',   'AL',   'AL',   'WO',   'O'] },
+      { row: 10, name: '黃愛萍', duties: ['WO',   'O',    'Ad',   'Ed',   '11-8', 'Aa',   'Ne'] },
+      { row: 11, name: '王曉雯', duties: ['Ae',   'Na',   'O',    'Pa',   'Ec',   'Ed',   'WO'] },
+      { row: 12, name: '丘飛鵬', duties: ['WO',   'Ae',   'Na',   'O',    'Ed',   'Pe',   'Pa'] },
+      { row: 13, name: '謝玉連', duties: ['9-6',  'Ad',   'Ae',   'Na',   'O',    'WO',   'Ae'] },
+      { row: 14, name: '朱翠君', duties: ['Pe',   'Pu',   'OW',   'Ae',   'Na',   'O',    'WO'] },
+      { row: 15, name: '張麗',   duties: ['Pu',   'Pe',   'Pe',   'WO',   'O',    'Pa',   'Ed'] },
+      { row: 16, name: '謝小曼', duties: ['',     '',     '',     '',     '',     '',     ''] },
+      { row: 17, name: '侯嘉敏', duties: ['O',    'Pa',   'Pa',   'Pu',   'Ae',   'Na',   'WO'] },
+      { row: 18, name: '馮玉琼', duties: ['Ne',   'O',    '11-8', 'Ac',   'Ac',   'WO',   'Aa'] },
+      { row: 19, name: '馮嘉錂', duties: ['Aa',   'Ne',   'WO',   'O',    'Pe',   'Ec',   '11-8'] },
+      { row: 20, name: '蘇靖珊', duties: ['O',    '11-8', 'Ed',   'Ec',   'Pu',   '9-6',  'WO'] },
+      { row: 21, name: '葉曉彤', duties: ['Ac',   '9-6',  'Ac',   'O',    'WO',   'Ae',   'Na'] }
+    ]
+  },
+  '2026-11-30': {
+    monday: '2026-11-30',
+    rows: [
+      { row: 1,  name: '葉曉彤', duties: ['SH',   'Ae',   'Na',   'O',    'WO',   'Ad',   'Ae'] },
+      { row: 2,  name: '黃雅倩', duties: ['Pe',   'O',    'Ec',   '11-8', 'Ad',   'WO',   'SH'] },
+      { row: 3,  name: '黃詩琪', duties: ['AL',   'AL',   'AL',   'AL',   'AL',   'WO',   'O'] },
+      { row: 4,  name: '李嘉琪', duties: ['SH',   'Aa',   'Ne',   'WO',   'O',    'Ec',   'Pa'] },
+      { row: 5,  name: '梅潔瑜', duties: ['Ac',   'WO',   'Aa',   'Ne',   'O',    'Ac',   '9-6'] },
+      { row: 6,  name: '陳曦彥', duties: ['Ed',   'Pu',   'O',    'Aa',   'Ne',   'WO',   'Ad'] },
+      { row: 7,  name: '關鉦',   duties: ['Pa',   'Ed',   '9-6',  'WO',   'Aa',   'Ne',   'O'] },
+      { row: 8,  name: '吳愷欣', duties: ['WO',   'O',    'Ad',   'Ed',   '11-8', 'Aa',   'Ne'] },
+      { row: 9,  name: '吳媛',   duties: ['Ae',   'Na',   'O',    'Ad',   'Ac',   'WO',   'Aa'] },
+      { row: 10, name: '吳珈翹', duties: ['Ne',   'O',    'SH',   'Pe',   'Pa',   'Ed',   '11-8'] },
+      { row: 11, name: '黃愛萍', duties: ['O',    'Pa',   'Pe',   'Pa',   'Ec',   '11-8', 'WO'] },
+      { row: 12, name: '王曉雯', duties: ['Ad',   'Ec',   'Pa',   'O',    'WO',   'Pe',   'Pu'] },
+      { row: 13, name: '丘飛鵬', duties: ['Pu',   '11-8', 'Ae',   'Na',   'O',    'WO',   'Ec'] },
+      { row: 14, name: '謝玉連', duties: ['Na',   'Ad',   'Ac',   'Ae',   'Na',   'O',    'Ac'] },
+      { row: 15, name: '朱翠君', duties: ['AL',   'AL',   'AL',   'AL',   'AL',   'WO',   'O'] },
+      { row: 16, name: '張麗',   duties: ['11-8', '9-6',  'Ed',   'AL',   'O',    'Pa',   'Pe'] },
+      { row: 17, name: '謝小曼', duties: ['',     '',     '',     '',     '',     '',     ''] },
+      { row: 18, name: '侯嘉敏', duties: ['O',    'Pe',   '11-8', '9-6',  'Ae',   'Na',   'WO'] },
+      { row: 19, name: '馮玉琼', duties: ['9-6',  'Ac',   'SH',   'O',    'WO',   'Ae',   'Na'] },
+      { row: 20, name: '馮嘉錂', duties: ['Ec',   'O',    'WO',   'Ac',   'Pe',   'Pu',   'Ed'] },
+      { row: 21, name: '蘇靖珊', duties: ['Aa',   'Ne',   'O',    'Ec',   'Ed',   '9-6',  'WO'] }
+    ]
+  },
+  '2026-12-07': {
+    monday: '2026-12-07',
+    rows: [
+      { row: 1,  name: '蘇靖珊', duties: ['Ed',     'Ec',     'Pa',     'O',      'WO',   'Ad',     'Ae'] },
+      { row: 2,  name: '葉曉彤', duties: ['Na',     'O',      'Ad',     'Ad',     'Ad',   'WO',     'Ac'] },
+      { row: 3,  name: '黃雅倩', duties: ['Aa',     'Ne',     'O',      'Ac',     'Pe',   'Ec',     'WO'] },
+      { row: 4,  name: '黃詩琪', duties: ['WO',     'Aa',     'Ne',     'O',      '9-6',  'Pu',     'Pa'] },
+      { row: 5,  name: '李嘉琪', duties: ['11-8',   'WO',     'Aa',     'Ne',     'O',    'OW',     'Pe'] },
+      { row: 6,  name: '梅潔瑜', duties: ['9-6',    'Ac',     'O',      'Aa',     'Ne',   'Na',     'WO'] },
+      { row: 7,  name: '陳曦彥', duties: ['Pa',     'Ed',     'SH',     'WO',     'Aa',   'Ne',     'O'] },
+      { row: 8,  name: '關鉦',   duties: ['WO',     'O',      'Ec',     'Ed',     '11-8', 'Aa',     'Ne'] },
+      { row: 9,  name: '吳愷欣', duties: ['AL',     'AL',     'AL',     'AL',     'AL',   'WO',     'O'] },
+      { row: 10, name: '吳媛',   duties: ['Ne',     'O',      'WO',     'Pe',     'Pa',   'Ed',     '11-8'] },
+      { row: 11, name: '吳珈翹', duties: ['Ae',     'Na',     'O',      'Pa',     'Ec',   '11-8',   'WO'] },
+      { row: 12, name: '黃愛萍', duties: ['WO',     'Ae',     'Na',     'O',      'Ed',   'Pe',     'Ec'] },
+      { row: 13, name: '王曉雯', duties: ['Pu',     '11-8',   'Ae',     'Na',     'O',    'WO',     'Aa'] },
+      { row: 14, name: '丘飛鵬', duties: ['Pe',     'Pu',     '11-8',   'Ec',     'Pu',   'O',      'WO'] },
+      { row: 15, name: '謝玉連', duties: ['Ac',     '9-6',    'O',      'WO',     'Ae',   'Ac',     'Ad'] },
+      { row: 16, name: '朱翠君', duties: ['SH',     'Ad',     'Ed',     'WO',     'O',    'Ae',     'Na'] },
+      { row: 17, name: '張麗',   duties: ['AL',     'AL',     'AL',     'AL',     'AL',   'WO',     'O'] },
+      { row: 18, name: '謝小曼', duties: ['[9-6]',  '[Ae]',   '[Ae]',   'O',      'WO',   '[Pe]',   '[Ec]'] },
+      { row: 19, name: '侯嘉敏', duties: ['Ec',     'Pa',     'Pe',     'O',      'Ac',   'WO',     'SH'] },
+      { row: 20, name: '馮玉琼', duties: ['Ad',     'SH',     'Ac',     'Ae',     'Na',   'O',      'WO'] },
+      { row: 21, name: '馮嘉錂', duties: ['O',      'Pe',     '9-6',    '11-8',   'SH',   'Pa',     'Ed'] }
+    ]
+  },
+  '2026-12-14': {
+    monday: '2026-12-14',
+    rows: [
+      { row: 1,  name: '馮嘉錂', duties: ['SH',     'Ec',     'Pa',     'O',      'WO',   'OW',   'Ae'] },
+      { row: 2,  name: '蘇靖珊', duties: ['Na',     'O',      'Ec',     '11-8',   'Ae',   'Na',   'WO'] },
+      { row: 3,  name: '葉曉彤', duties: ['Aa',     'Ne',     'O',      'Ac',     'Ad',   'Ad',   'Ac'] },
+      { row: 4,  name: '黃雅倩', duties: ['Ad',     'Aa',     'Ne',     'WO',     'O',    'SH',   'Pa'] },
+      { row: 5,  name: '黃詩琪', duties: ['11-8',   'WO',     'Aa',     'Ne',     'O',    'Ac',   'Pe'] },
+      { row: 6,  name: '李嘉琪', duties: ['Ed',     'SH',     'O',      'Aa',     'Ne',   'WO',   'Ad'] },
+      { row: 7,  name: '梅潔瑜', duties: ['WO',     'Ac',     '11-8',   'Ad',     'Aa',   'Ne',   'O'] },
+      { row: 8,  name: '陳曦彥', duties: ['WO',     'O',      'Ad',     'Ed',     'Ed',   'Aa',   'Ne'] },
+      { row: 9,  name: '關鉦',   duties: ['O',      'Ed',     'Ed',     '9-6',    'Ac',   'WO',   'Aa'] },
+      { row: 10, name: '吳愷欣', duties: ['Ne',     'O',      'WO',     'Pe',     'Pa',   'Ed',   '11-8'] },
+      { row: 11, name: '吳媛',   duties: ['Ae',     'Na',     'O',      'Pa',     'Ec',   '11-8', 'WO'] },
+      { row: 12, name: '吳珈翹', duties: ['WO',     'Ae',     'Na',     'O',      '11-8', 'Pe',   'Pu'] },
+      { row: 13, name: '黃愛萍', duties: ['Pa',     '11-8',   'Ae',     'Na',     'O',    'WO',   'Ec'] },
+      { row: 14, name: '王曉雯', duties: ['Pe',     'Pu',     'SH',     'Ae',     'Na',   'O',    'WO'] },
+      { row: 15, name: '丘飛鵬', duties: ['9-6',    'Pe',     'Pe',     'WO',     'Pe',   'Ec',   'O'] },
+      { row: 16, name: '謝玉連', duties: ['Ac',     'Ad',     'Ac',     'WO',     'O',    'Ae',   'Na'] },
+      { row: 17, name: '朱翠君', duties: ['AL',     'AL',     'AL',     'AL',     'AL',   'WO',   'O'] },
+      { row: 18, name: '張麗',   duties: ['Pu',     'Pa',     'WO',     'Pu',     'O',    'Pa',   'Ed'] },
+      { row: 19, name: '謝小曼', duties: ['[Ac]',   '[11-8]', '[Ae]',   '[Na]',   '[Pe]', 'WO',   'O'] },
+      { row: 20, name: '侯嘉敏', duties: ['Ec',     '9-6',    '9-6',    'Ec',     'Pu',   'WO',   'O'] },
+      { row: 21, name: '馮玉琼', duties: ['AL',     'AL',     'AL',     'AL',     'AL',   'WO',   'O'] }
+    ]
+  },
+  '2026-12-21': {
+    monday: '2026-12-21',
+    rows: [
+      { row: 1,  name: '馮玉琼', duties: ['AL',     'Ec',     'Ed',     'O',      'WO',   'Ad',   'Ae'] },
+      { row: 2,  name: '馮嘉錂', duties: ['Na',     'O',      'Ec',     '11-8',   'Ad',   'WO',   'Ac'] },
+      { row: 3,  name: '蘇靖珊', duties: ['AL',     'AL',     'AL',     'AL',     'AL',   'WO',   'O'] },
+      { row: 4,  name: '葉曉彤', duties: ['Ad',     'Aa',     'Ne',     'WO',     'O',    'Pu',   'Pa'] },
+      { row: 5,  name: '黃雅倩', duties: ['11-8',   'WO',     'Aa',     'Ne',     'O',    'Ac',   'Pe'] },
+      { row: 6,  name: '黃詩琪', duties: ['Ed',     'SH',     'O',      'Aa',     'Ne',   'WO',   'Ad'] },
+      { row: 7,  name: '李嘉琪', duties: ['Pa',     'Ed',     '9-6',    'WO',     'Aa',   'Ne',   'O'] },
+      { row: 8,  name: '梅潔瑜', duties: ['WO',     'Ac',     'Ad',     'Ed',     'O',    'Aa',   'Ne'] },
+      { row: 9,  name: '陳曦彥', duties: ['O',      'Pa',     '11-8',   'Ad',     'Ed',   'WO',   'Aa'] },
+      { row: 10, name: '關鉦',   duties: ['Ne',     'O',      'WO',     'Pe',     'Pa',   'Ed',   'SH'] },
+      { row: 11, name: '吳愷欣', duties: ['Ae',     'Na',     'O',      'Pa',     'Ec',   '11-8', 'WO'] },
+      { row: 12, name: '吳媛',   duties: ['WO',     'Ae',     'Na',     'O',      'SH',   'Pe',   'Ed'] },
+      { row: 13, name: '吳珈翹', duties: ['9-6',    'SH',     'Ae',     'Na',     'O',    'WO',   'Ec'] },
+      { row: 14, name: '黃愛萍', duties: ['Pe',     'Pu',     'SH',     'Ae',     'Na',   'O',    'WO'] },
+      { row: 15, name: '王曉雯', duties: ['Pu',     'Pe',     'Pe',     'WO',     'Ae',   'Na',   'O'] },
+      { row: 16, name: '丘飛鵬', duties: ['AL',     'AL',     'AL',     'AL',     'AL',   'WO',   'O'] },
+      { row: 17, name: '謝玉連', duties: ['Ac',     'Ad',     'SH',     'WO',     'O',    'Ae',   'Na'] },
+      { row: 18, name: '朱翠君', duties: ['O',      '11-8',   'Ac',     'Ec',     '11-8', 'WO',   '11-8'] },
+      { row: 19, name: '張麗',   duties: ['Aa',     'Ne',     'WO',     'Ac',     'Ac',   'Pa',   'O'] },
+      { row: 20, name: '謝小曼', duties: ['[Pe]',   '[Pu]',   'SH',     '[Ae]',   '[Na]', 'O',    'WO'] },
+      { row: 21, name: '侯嘉敏', duties: ['Ec',     'WO',     'Pa',     'Pu',     'Pe',   'Ec',   'O'] }
+    ]
+  },
+  '2026-12-28': {
+    monday: '2026-12-28',
+    rows: [
+      { row: 1,  name: '侯嘉敏', duties: ['Ad',     'Ec',     'Pu',     '9-6',    'WO',   'O',    'Ae'] },
+      { row: 2,  name: '馮玉琼', duties: ['Na',     'O',      'Ac',     '11-8',   'Ed',   'WO',   'Ac'] },
+      { row: 3,  name: '馮嘉錂', duties: ['Aa',     'Ne',     'O',      'SH',     'Pe',   'Ec',   'WO'] },
+      { row: 4,  name: '蘇靖珊', duties: ['SH',     'Aa',     'Ne',     'WO',     'O',    'Ad',   'Pa'] },
+      { row: 5,  name: '葉曉彤', duties: ['11-8',   'WO',     'Aa',     'Ne',     'O',    'Ac',   'Pe'] },
+      { row: 6,  name: '黃雅倩', duties: ['Ed',     'Pa',     'O',      'Aa',     'Ne',   'WO',   'Ad'] },
+      { row: 7,  name: '黃詩琪', duties: ['Pa',     'Ed',     'Pa',     'WO',     'Aa',   'Ne',   'O'] },
+      { row: 8,  name: '李嘉琪', duties: ['WO',     'Ac',     'Ad',     'Ed',     'O',    'Aa',   'Ne'] },
+      { row: 9,  name: '梅潔瑜', duties: ['SH',     'SH',     'SH',     'O',      'WO',   'OW',   'OW'] },
+      { row: 10, name: '陳曦彥', duties: ['Ne',     'O',      'WO',     'Pe',     'Pa',   'Ed',   '11-8'] },
+      { row: 11, name: '關鉦',   duties: ['Ae',     'Na',     'O',      'Pa',     'Ec',   '11-8', 'WO'] },
+      { row: 12, name: '吳愷欣', duties: ['WO',     'Ae',     'Na',     'Pu',     'O',    'SH',   'Ed'] },
+      { row: 13, name: '吳媛',   duties: ['Pu',     '11-8',   'Ae',     'Na',     'O',    'WO',   'Ec'] },
+      { row: 14, name: '吳珈翹', duties: ['Pe',     'Pu',     'SH',     'Ae',     'Na',   'O',    'WO'] },
+      { row: 15, name: '黃愛萍', duties: ['AL',     'Pe',     'Pe',     'WO',     'Ae',   'Na',   'O'] },
+      { row: 16, name: '王曉雯', duties: ['Ac',     'Ad',     'Ed',     'WO',     'O',    'Ae',   'Na'] },
+      { row: 17, name: '丘飛鵬', duties: ['AL',     'AL',     'AL',     'AL',     'AL',   'WO',   'O'] },
+      { row: 18, name: '謝玉連', duties: ['O',      'WO',     'SH',     'Ad',     'Ac',   'Pa',   'Pu'] },
+      { row: 19, name: '朱翠君', duties: ['Ec',     'WO',     '11-8',   'Ac',     'Ad',   'Pe',   'O'] },
+      { row: 20, name: '張麗',   duties: ['SH',     'O',      'Ec',     'Ec',     '11-8', 'WO',   'Aa'] },
+      { row: 21, name: '謝小曼', duties: ['[Ac]',   '[Pe]',   '[Pe]',   'WO',     '[Ae]', '[Na]', 'O'] }
+    ]
+  },
+  '2027-01-04': {
+    monday: '2027-01-04',
+    rows: [
+      { row: 1,  name: '謝小曼', duties: ['[Ac]',   '[Ad]',   '[Ac]',   'WO',     'O',      '[Ae]',   '[Na]'] },
+      { row: 2,  name: '侯嘉敏', duties: ['Na',     'O',      'SH',     '11-8',   'Ad',     'WO',     'Ac'] },
+      { row: 3,  name: '馮玉琼', duties: ['Aa',     'Ne',     'O',      'SH',     'Pe',     'Ec',     'WO'] },
+      { row: 4,  name: '馮嘉錂', duties: ['Ad',     'Aa',     'Ne',     'WO',     'O',      'Ad',     'Pa'] },
+      { row: 5,  name: '蘇靖珊', duties: ['11-8',   'WO',     'Aa',     'Ne',     'O',      'Ac',     'Pe'] },
+      { row: 6,  name: '葉曉彤', duties: ['O',      'SH',     '9-6',    'Aa',     'Ne',     'WO',     'Ad'] },
+      { row: 7,  name: '黃雅倩', duties: ['SH',     'Ed',     'Ec',     'WO',     'Aa',     'Ne',     'O'] },
+      { row: 8,  name: '黃詩琪', duties: ['WO',     'O',      'Ad',     'Ed',     '11-8',   'Aa',     'Ne'] },
+      { row: 9,  name: '李嘉琪', duties: ['O',      'Pa',     '11-8',   'Ad',     'SH',     'WO',     'Aa'] },
+      { row: 10, name: '梅潔瑜', duties: ['Ne',     'O',      'WO',     'Pe',     'Pa',     'Ed',     '9-6'] },
+      { row: 11, name: '陳曦彥', duties: ['Ae',     'Na',     'O',      'Pa',     'Ec',     '11-8',   'WO'] },
+      { row: 12, name: '關鉦',   duties: ['WO',     'Ae',     'Na',     'O',      'Ed',     'Pe',     'Pu'] },
+      { row: 13, name: '吳愷欣', duties: ['Ed',     '11-8',   'Ae',     'Na',     'O',      'WO',     'Ec'] },
+      { row: 14, name: '吳媛',   duties: ['Pe',     '9-6',    'SH',     'Ae',     'Na',     'O',      'WO'] },
+      { row: 15, name: '吳珈翹', duties: ['Pu',     'Pe',     'Pe',     'WO',     'Ae',     'Na',     'O'] },
+      { row: 16, name: '黃愛萍', duties: ['Ac',     'Ad',     'Ac',     'WO',     'O',      'Ae',     'Na'] },
+      { row: 17, name: '王曉雯', duties: ['O',      'SH',     'Pa',     'Pu',     'Pu',     'WO',     'Ed'] },
+      { row: 18, name: '丘飛鵬', duties: ['9-6',    'Ac',     'Ed',     'Ec',     'WO',     'O',      'SH'] },
+      { row: 19, name: '謝玉連', duties: ['Ec',     'Pu',     'SH',     'WO',     'O',      '9-6',    'Ae'] },
+      { row: 20, name: '朱翠君', duties: ['O',      'Ec',     'Pu',     'WO',     'SH',     'Pu',     '11-8'] },
+      { row: 21, name: '張麗',   duties: ['Pa',     'WO',     'O',      'Ac',     'Ac',     'Pa',     'SH'] }
+    ]
+  },
+  '2027-01-11': {
+    monday: '2027-01-11',
+    rows: [
+      { row: 1,  name: '張麗',   duties: ['9-6',   'Ec',    'Pu',    'O',     'WO',   'Ad',    'Ae'] },
+      { row: 2,  name: '謝小曼', duties: ['O',     'SH',    '[Pa]',  '[Pu]',  '[Pu]', 'WO',    '[11-8]'] },
+      { row: 3,  name: '侯嘉敏', duties: ['Aa',    'Ne',    'O',     'Pa',    'Pe',   '9-6',   'WO'] },
+      { row: 4,  name: '馮玉琼', duties: ['Ad',    'Aa',    'Ne',    'WO',    'Ad',   '11-8',  'O'] },
+      { row: 5,  name: '馮嘉錂', duties: ['11-8',  'WO',    'Aa',    'Ne',    'O',    'Ac',    'Pe'] },
+      { row: 6,  name: '蘇靖珊', duties: ['Ed',    '11-8',  'O',     'Aa',    'Ne',   'WO',    'Ad'] },
+      { row: 7,  name: '葉曉彤', duties: ['SH',    'Ed',    '9-6',   'WO',    'Aa',   'Ne',    'O'] },
+      { row: 8,  name: '黃雅倩', duties: ['WO',    'O',     'Ad',    'Ed',    '11-8', 'Aa',    'Ne'] },
+      { row: 9,  name: '黃詩琪', duties: ['O',     'Pa',    '11-8',  'Ad',    'SH',   'WO',    'Aa'] },
+      { row: 10, name: '李嘉琪', duties: ['Ne',    'O',     'WO',    'Pe',    'Pa',   'Ed',    '11-8'] },
+      { row: 11, name: '梅潔瑜', duties: ['',      '',      '',      '',      '',     '',      ''] },
+      { row: 12, name: '陳曦彥', duties: ['WO',    'Ae',    'Na',    'O',     'Pu',   'Pe',    'Ed'] },
+      { row: 13, name: '關鉦',   duties: ['Pa',    'SH',    'Ae',    'Na',    'O',    'WO',    'Ec'] },
+      { row: 14, name: '吳愷欣', duties: ['Pe',    'Pu',    'SH',    'Ae',    'Na',   'O',     'WO'] },
+      { row: 15, name: '吳媛',   duties: ['Pu',    'Pe',    'Pe',    'WO',    'Ae',   'Na',    'O'] },
+      { row: 16, name: '吳珈翹', duties: ['Ac',    'Ad',    'Ed',    'WO',    'O',    'Ae',    'Na'] },
+      { row: 17, name: '黃愛萍', duties: ['O',     'Ac',    'Pa',    'Pu',    'Ed',   'WO',    'SH'] },
+      { row: 18, name: '王曉雯', duties: ['Ec',    '9-6',   'O',     'WO',    'SH',   'Ec',    'Pa'] },
+      { row: 19, name: '丘飛鵬', duties: ['WO',    'SH',    'Ac',    'Ac',    'Ac',   'Pa',    'O'] },
+      { row: 20, name: '謝玉連', duties: ['Na',    'O',     'Ec',    '11-8',  'OW',   'WO',    'Ac'] },
+      { row: 21, name: '朱翠君', duties: ['Ae',    'Na',    'O',     'Ec',    'Ec',   'WO',    'SH'] }
+    ]
+  }
+};
+  </script>
   <script>
     const APPLY_SHIFT_FORM_URL = "https://docs.google.com/forms/d/1wZFdmvXap07wmI2nzzdco4ercp5eYPI82yml-tlhkS8/viewform?edit_requested=true&pli=1&authuser=0";
     const AL2027_SHEET_ID = "1qR8AZcFsEQWgpPyJK8nbsq31O9-xbfWeZt4p6q3478s";
@@ -3903,13 +4183,16 @@
       }, { passive: true });
     }
 
-    function renderPersonCardHTML(p, badgeClass, slotTargetDateStr, isTonightNextNight = false, isCardDisabled = false) {
+    function renderPersonCardHTML(p, badgeClass, slotTargetDateStr, isTonightNextNight = false, isCardDisabled = false, statusOverride = '') {
       const isHighlighted = (appState.highlightedStaff === p.name);
       const effectiveCode = p.code;
       const puSubNote = p.puSubFromStaff
         ? `替 ${p.puSubFromStaff} (${p.puSubSlot || effectiveCode})`
         : (p.savedPuSubNote || '');
-      const status = evaluateStaffLiveStatus(p.name, effectiveCode, slotTargetDateStr, isTonightNextNight, puSubNote);
+      let status = evaluateStaffLiveStatus(p.name, effectiveCode, slotTargetDateStr, isTonightNextNight, puSubNote);
+      if (statusOverride === 'off-work') {
+        status = { ...status, state: 'off-work', label: '已放工', reliefLabel: '', zoneLabel: '', isCoveringPartner: false, cssClass: 'st-off-work' };
+      }
 
       const displayCode = status.isCoveringPartner ? status.effectiveCode : effectiveCode;
 
@@ -4180,14 +4463,27 @@
         rightTargetDate = nextDateStr;
         rightIsTonightNight = true;
       } else {
-        leftList = nextDayCellNStaff;
-        rightList = padDutyCardsWithMissingSlots(nextDayMorningAStaff, ['Aa', 'Ac', 'Ad', 'Ae'], allNextDayStaff);
-        leftTitle = `N Duty（今晚22:30開工 · 明日${formatDateToDdMm(nextDateStr)}格）`;
-        rightTitle = `明早 A Duty（${formatDateToDdMm(nextDateStr)}）`;
+        const nowForNight = new Date();
+        const nowMinsForNight = nowForNight.getHours() * 60 + nowForNight.getMinutes();
+        const isEarlyMorningCurrentNight = (dateStr === getTodayLocalStr() && nowMinsForNight < 438);
+        if (isEarlyMorningCurrentNight) {
+          // 午夜後至 07:18：正在當值的夜更是「今日格仔 N」（昨夜 22:30 開工），不是今晚的下一更 N
+          leftList = todayCellNStaff;
+          rightList = padDutyCardsWithMissingSlots(aStaff, ['Aa', 'Ac', 'Ad', 'Ae'], allTodayStaff);
+          leftTitle = `N Duty（昨夜22:30開工 · 今日${formatDateToDdMm(dateStr)}格）`;
+          rightTitle = `今早 A Duty（${formatDateToDdMm(dateStr)}）`;
+          leftTargetDate = dateStr;
+          rightTargetDate = dateStr;
+        } else {
+          leftList = nextDayCellNStaff;
+          rightList = padDutyCardsWithMissingSlots(nextDayMorningAStaff, ['Aa', 'Ac', 'Ad', 'Ae'], allNextDayStaff);
+          leftTitle = `N Duty（今晚22:30開工 · 明日${formatDateToDdMm(nextDateStr)}格）`;
+          rightTitle = `明早 A Duty（${formatDateToDdMm(nextDateStr)}）`;
+          leftTargetDate = nextDateStr;
+          rightTargetDate = nextDateStr;
+        }
         leftBadge = 'indigo';
         rightBadge = 'teal';
-        leftTargetDate = nextDateStr;
-        rightTargetDate = nextDateStr;
         leftIsTonightNight = true;
       }
 
@@ -4209,7 +4505,7 @@
       }
 
       document.getElementById('next-shift-title').textContent = rightTitle;
-      document.getElementById('next-shift-tag').textContent = slot === 'A' ? 'P Duty' : (slot === 'P' ? 'N Duty' : '明早 A');
+      document.getElementById('next-shift-tag').textContent = slot === 'A' ? 'P Duty' : (slot === 'P' ? 'N Duty' : (rightTitle.startsWith('今早') ? '今早 A' : '明早 A'));
       document.getElementById('next-shift-count').textContent = rightActiveCount + '人';
 
       const rightWarnEl = document.getElementById('next-shift-warn');
@@ -4228,8 +4524,9 @@
       if (slot === 'A') {
         sleepingCard.classList.remove('hidden');
         sleepingCountEl.textContent = todayCellNCount + '人';
+        const sleepingStatusOverride = (dateStr > getTodayLocalStr()) ? 'off-work' : '';
         sleepingListEl.innerHTML = todayCellNStaff.length
-          ? todayCellNStaff.map(p => renderPersonCardHTML(p, 'indigo', dateStr, false, false)).join('')
+          ? todayCellNStaff.map(p => renderPersonCardHTML(p, 'indigo', dateStr, false, false, sleepingStatusOverride)).join('')
           : '<div style="grid-column:1/-1;text-align:center;color:#94a3b8;padding:6px;">當日無 N 更人員</div>';
       } else {
         sleepingCard.classList.add('hidden');
@@ -4252,7 +4549,7 @@
       const seenNames = new Set();
       const activeWorkingStaff = [];
       [
-        ...(slot === 'A' ? todayCellNStaff.map(p => ({ ...p, targetDate: dateStr, isTonightNight: false })) : []),
+        ...(slot === 'A' ? todayCellNStaff.map(p => ({ ...p, targetDate: dateStr, isTonightNight: false, isSleepingPreview: dateStr > getTodayLocalStr() })) : []),
         ...leftList.filter(p => !p.isDisabledEmpty).map(p => ({ ...p, targetDate: leftTargetDate, isTonightNight: leftIsTonightNight })),
         ...midStaff.map(p => ({ ...p, targetDate: dateStr, isTonightNight: false })),
         ...rightList.filter(p => !p.isDisabledEmpty).map(p => ({ ...p, targetDate: rightTargetDate, isTonightNight: rightIsTonightNight }))
@@ -4682,7 +4979,10 @@
         const puSubNote = p.puSubFromStaff
           ? `替 ${p.puSubFromStaff} (${p.puSubSlot || effCode})`
           : (p.savedPuSubNote || '');
-        const status = evaluateStaffLiveStatus(p.name, effCode, staffDateStr, Boolean(p.isTonightNight), puSubNote);
+        let status = evaluateStaffLiveStatus(p.name, effCode, staffDateStr, Boolean(p.isTonightNight), puSubNote);
+        if (p.isSleepingPreview) {
+          status = { ...status, state: 'off-work', label: '已放工', reliefLabel: '', zoneLabel: '', isCoveringPartner: false, cssClass: 'st-off-work' };
+        }
 
         const isHl = (appState.highlightedStaff === p.name);
         const isOffToday = isLeaveOrOffCode(effCode);
@@ -4804,6 +5104,74 @@
       container.innerHTML = cardsHtml + bottomWorkBriefHtml;
     }
 
+    /* DutyList 多選高亮狀態：rowIdx 為 tbody 行序；colIdx 為表格欄序（2=上日，3-9=星期一至日，10=下一） */
+    const rosterHighlightedRowIdxs = new Set();
+    const rosterHighlightedColIdxs = new Set();
+    /* 已確認儲存的更改格（紅框保留至重新整理頁面；未儲存更改則由 pendingRosterChanges 標示） */
+    const rosterConfirmedChangedCellKeys = new Set();
+
+    function rosterChangedCellKey(mondayStr, rowIdx, dayIdx) {
+      return `${mondayStr}|${rowIdx}|${dayIdx}`;
+    }
+
+    function isRosterCellChanged(mondayStr, rowIdx, dayIdx) {
+      return isCellPendingDirty(mondayStr, rowIdx, dayIdx) ||
+        rosterConfirmedChangedCellKeys.has(rosterChangedCellKey(mondayStr, rowIdx, dayIdx));
+    }
+
+    function applyRosterHighlight() {
+      const table = document.querySelector('#roster-swipe-container table.roster-tbl');
+      if (!table) return;
+      table.querySelectorAll('tr').forEach(tr => tr.classList.remove('roster-row-hl'));
+      table.querySelectorAll('th, td').forEach(cell => {
+        cell.classList.remove('roster-col-hl', 'roster-row-selected', 'roster-col-selected');
+        cell.removeAttribute('aria-pressed');
+      });
+
+      const bodyRows = table.querySelectorAll('tbody tr');
+      rosterHighlightedRowIdxs.forEach(rowIdx => {
+        const targetRow = bodyRows[rowIdx];
+        if (!targetRow) return;
+        targetRow.classList.add('roster-row-hl');
+        const numberCell = targetRow.querySelector('td.roster-row-number');
+        if (numberCell) {
+          numberCell.classList.add('roster-row-selected');
+          numberCell.setAttribute('aria-pressed', 'true');
+        }
+      });
+
+      const headerCells = table.querySelectorAll('thead th');
+      rosterHighlightedColIdxs.forEach(colIdx => {
+        table.querySelectorAll('tr').forEach(tr => {
+          const cell = tr.children[colIdx];
+          if (cell) cell.classList.add('roster-col-hl');
+        });
+        const headerCell = headerCells[colIdx];
+        if (headerCell) {
+          headerCell.classList.add('roster-col-selected');
+          headerCell.setAttribute('aria-pressed', 'true');
+        }
+      });
+    }
+
+    function toggleRosterRowHighlight(rowIdx) {
+      if (rosterHighlightedRowIdxs.has(rowIdx)) rosterHighlightedRowIdxs.delete(rowIdx);
+      else rosterHighlightedRowIdxs.add(rowIdx);
+      applyRosterHighlight();
+    }
+
+    function toggleRosterColumnHighlight(colIdx) {
+      if (rosterHighlightedColIdxs.has(colIdx)) rosterHighlightedColIdxs.delete(colIdx);
+      else rosterHighlightedColIdxs.add(colIdx);
+      applyRosterHighlight();
+    }
+
+    function clearRosterHighlight() {
+      rosterHighlightedRowIdxs.clear();
+      rosterHighlightedColIdxs.clear();
+      applyRosterHighlight();
+    }
+
     function updatePendingChangesBannerUI() {
       const bar = document.getElementById('roster-pending-confirm-bar');
       const countText = document.getElementById('roster-pending-count-text');
@@ -4860,6 +5228,9 @@
 
     function confirmAndSavePendingRosterChanges() {
       if (appState.pendingRosterChanges.length === 0) return;
+      appState.pendingRosterChanges.forEach(chg => {
+        rosterConfirmedChangedCellKeys.add(rosterChangedCellKey(chg.monday, chg.rowIdx, chg.dayIdx));
+      });
       appState.pendingRosterChanges = [];
       updatePendingChangesBannerUI();
       saveState(true);
@@ -4993,6 +5364,10 @@
         discardPendingRosterChanges(true);
       }
       resetDeleteWeekButtonState();
+      if (mondayStr !== appState.currentWeekMonday) {
+        rosterHighlightedRowIdxs.clear();
+        rosterHighlightedColIdxs.clear();
+      }
       appState.currentWeekMonday = mondayStr;
       renderRosterTable();
     }
@@ -5281,7 +5656,7 @@
         const dayCellsHtml = r.duties.map((d, dIdx) => {
           const cellDateStr = addDaysToDateStr(weekObj.monday, dIdx);
           const isTodayCol = (cellDateStr === todayStr);
-          const isDirty = isCellPendingDirty(weekObj.monday, rIdx, dIdx);
+          const isChanged = isRosterCellChanged(weekObj.monday, rIdx, dIdx);
 
           const rawVal = sanitizeTwoLetterDutyCode(d);
           const effInfo = getEffectiveDutyWithPuSlSub(cellDateStr, cleanRName);
@@ -5291,8 +5666,8 @@
 
           return `
             <td onclick="openDutyPickerModal(${rIdx}, ${dIdx})"
-                class="col-day ${isTodayCol ? 'col-today' : ''} ${isDirty ? 'pending-dirty-cell' : ''} duty-font"
-                title="${isPuReplaced ? `Pu 接替 ${effInfo.puSubFromStaff} (${effInfo.puSubSlot}) · ` : ''}點擊更改更期或互調">
+                class="col-day ${isTodayCol ? 'col-today' : ''} ${isChanged ? 'changed-duty-cell pending-dirty-cell' : ''} duty-font"
+                title="${isChanged ? '已更改更期 · ' : ''}${isPuReplaced ? `Pu 接替 ${effInfo.puSubFromStaff} (${effInfo.puSubSlot}) · ` : ''}點擊更改更期或互調">
               <span class="cell-pill ${badgeCls}">${dispVal || '-'}</span>
             </td>
           `;
@@ -5300,7 +5675,7 @@
 
         return `
           <tr class="${isFullAlWeek ? 'al-full-week-row' : ''}">
-            <td class="roster-col-idx">${r.row || rIdx + 1}</td>
+            <td class="roster-col-idx roster-row-number" onclick="toggleRosterRowHighlight(${rIdx})" title="點按多選高亮全列，再點一次取消">${r.row || rIdx + 1}</td>
             <td class="roster-col-name">${waNameLink}</td>
             <td class="col-edge duty-font"><span class="cell-pill ${getDutyBadgeClass(prevSunVal)}">${prevSunVal || '-'}</span></td>
             ${dayCellsHtml}
@@ -5372,6 +5747,7 @@
           </tr>
         `;
       }
+      applyRosterHighlight();
     }
 
     function getStaffListSortedBySurnameStrokes() {
