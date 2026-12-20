@@ -135,27 +135,27 @@ window.EXTERNAL_WEEK_DATA = {
   '2026-12-21': {
     monday: '2026-12-21',
     rows: [
-      { row: 1,  name: '馮玉琼', duties: ['AL',     'Ec',     'Ed',     'O',      'WO',   'Ad',   'Ae'] },
-      { row: 2,  name: '馮嘉錂', duties: ['Na',     'O',      'Ec',     '11-8',   'Ad',   'WO',   'Ac'] },
-      { row: 3,  name: '蘇靖珊', duties: ['AL',     'AL',     'AL',     'AL',     'AL',   'WO',   'O'] },
-      { row: 4,  name: '葉曉彤', duties: ['Ad',     'Aa',     'Ne',     'WO',     'O',    'Pu',   'Pa'] },
-      { row: 5,  name: '黃雅倩', duties: ['11-8',   'WO',     'Aa',     'Ne',     'O',    'Ac',   'Pe'] },
-      { row: 6,  name: '黃詩琪', duties: ['Ed',     'SH',     'O',      'Aa',     'Ne',   'WO',   'Ad'] },
-      { row: 7,  name: '李嘉琪', duties: ['Pa',     'Ed',     '9-6',    'WO',     'Aa',   'Ne',   'O'] },
-      { row: 8,  name: '梅潔瑜', duties: ['WO',     'Ac',     'Ad',     'Ed',     'O',    'Aa',   'Ne'] },
-      { row: 9,  name: '陳曦彥', duties: ['O',      'Pa',     '11-8',   'Ad',     'Ed',   'WO',   'Aa'] },
-      { row: 10, name: '關鉦',   duties: ['Ne',     'O',      'WO',     'Pe',     'Pa',   'Ed',   'SH'] },
-      { row: 11, name: '吳愷欣', duties: ['Ae',     'Na',     'O',      'Pa',     'Ec',   '11-8', 'WO'] },
-      { row: 12, name: '吳媛',   duties: ['WO',     'Ae',     'Na',     'O',      'SH',   'Pe',   'Ed'] },
-      { row: 13, name: '吳珈翹', duties: ['9-6',    'SH',     'Ae',     'Na',     'O',    'WO',   'Ec'] },
-      { row: 14, name: '黃愛萍', duties: ['Pe',     'Pu',     'SH',     'Ae',     'Na',   'O',    'WO'] },
-      { row: 15, name: '王曉雯', duties: ['Pu',     'Pe',     'Pe',     'WO',     'Ae',   'Na',   'O'] },
-      { row: 16, name: '丘飛鵬', duties: ['AL',     'AL',     'AL',     'AL',     'AL',   'WO',   'O'] },
-      { row: 17, name: '謝玉連', duties: ['Ac',     'Ad',     'SH',     'WO',     'O',    'Ae',   'Na'] },
-      { row: 18, name: '朱翠君', duties: ['O',      '11-8',   'Ac',     'Ec',     '11-8', 'WO',   '11-8'] },
-      { row: 19, name: '張麗',   duties: ['Aa',     'Ne',     'WO',     'Ac',     'Ac',   'Pa',   'O'] },
-      { row: 20, name: '謝小曼', duties: ['[Pe]',   '[Pu]',   'SH',     '[Ae]',   '[Na]', 'O',    'WO'] },
-      { row: 21, name: '侯嘉敏', duties: ['Ec',     'WO',     'Pa',     'Pu',     'Pe',   'Ec',   'O'] }
+      { row: 1,  name: '馮玉琼', duties: ['AL',     'O',      'Aa',     'Ne',     'WO',   'Ad',     'Ae'] },
+      { row: 2,  name: '馮嘉錂', duties: ['Na',     'O',      'Ec',     '11-8',   'WO',   'Pu',     'Ac'] },
+      { row: 3,  name: '蘇靖珊', duties: ['AL',     'AL',     'AL',     'AL',     'SH',   'WO',     'O'] },
+      { row: 4,  name: '葉曉彤', duties: ['Ad',     'WO',     'Ne',     'O',      'OW',   'SH',     'Pa'] },
+      { row: 5,  name: '黃雅倩', duties: ['11-8',   'Ec',     'Ed',     'WO',     'O',    'Ac',     'Pe'] },
+      { row: 6,  name: '黃詩琪', duties: ['Ed',     'SH',     'Ad',     'Aa',     'Ne',   'WO',     'O'] },
+      { row: 7,  name: '李嘉琪', duties: ['Pa',     'Ed',     '9-6',    'WO',     'Aa',   'Ne',     'O'] },
+      { row: 8,  name: '梅潔瑜', duties: ['Aa',     'Ne',     'O',      'Ac',     'Ad',   'Aa',     'Ne'] },
+      { row: 9,  name: '陳曦彥', duties: ['O',      'Pa',     '11-8',   'Ad',     'Ed',   'WO',     'Aa'] },
+      { row: 10, name: '關鉦',   duties: ['Ne',     'O',      'WO',     'Ed',     'Pa',   'Ed',     'SH'] },
+      { row: 11, name: '吳愷欣', duties: ['Ae',     'Na',     'O',      'Pa',     'SH',   '11-8',   'WO'] },
+      { row: 12, name: '吳媛',   duties: ['WO',     'Ae',     'Na',     'O',      'Ec',   'Pe',     'Ed'] },
+      { row: 13, name: '吳珈翹', duties: ['9-6',    'Aa',     'Ae',     'Na',     'SH',   'O',      'Ec'] },
+      { row: 14, name: '黃愛萍', duties: ['Pe',     'Pu',     'SH',     'Ae',     'Na',   'O',      'WO'] },
+      { row: 15, name: '王曉雯', duties: ['Pu',     'Pe',     'Pe',     'WO',     'Ae',   'Na',     'O'] },
+      { row: 16, name: '丘飛鵬', duties: ['AL',     'AL',     'AL',     'AL',     'AL',   'WO',     'O'] },
+      { row: 17, name: '謝玉連', duties: ['Ac',     'Ad',     'SH',     'WO',     'O',    'Ae',     'Na'] },
+      { row: 18, name: '朱翠君', duties: ['O',      'WO',     'Ac',     'Ec',     '11-8', 'Ec',     '11-8'] },
+      { row: 19, name: '張麗',   duties: ['WO',     'Ac',     'O',      'Pe',     'Ac',   'Pa',     'Ad'] },
+      { row: 20, name: '謝小曼', duties: ['[A]c',   '[P]u',   'SH',     '[A]e',   '[N]a', 'O',      'WO'] },
+      { row: 21, name: '侯嘉敏', duties: ['Ec',     '11-8',   'Pa',     'Pu',     'Pe',   'WO',     'O'] }
     ]
   },
   '2026-12-28': {
@@ -234,6 +234,32 @@ window.EXTERNAL_WEEK_DATA = {
       { row: 19, name: '丘飛鵬', duties: ['WO',    'SH',    'Ac',    'Ac',    'Ac',   'Pa',    'O'] },
       { row: 20, name: '謝玉連', duties: ['Na',    'O',     'Ec',    '11-8',  'OW',   'WO',    'Ac'] },
       { row: 21, name: '朱翠君', duties: ['Ae',    'Na',    'O',     'Ec',    'Ec',   'WO',    'SH'] }
+    ]
+  },
+  '2027-01-18': {
+    monday: '2027-01-18',
+    rows: [
+      { row: 1,  name: '朱翠君', duties: ['Ed',     'Ec',     'Pu',     'O',      'WO',   'Ad',     'Ae'] },
+      { row: 2,  name: '張麗',   duties: ['Na',     'O',      'Ec',     '11-8',   'Ad',   'WO',     'Ac'] },
+      { row: 3,  name: '謝小曼', duties: ['[A]d',   '[A]a',   '[N]e',   'O',      'WO',   '[E]c',   '[P]a'] },
+      { row: 4,  name: '侯嘉敏', duties: ['AL',     'AL',     'AL',     'AL',     'AL',   'WO',     'O'] },
+      { row: 5,  name: '馮玉琼', duties: ['Ad',     'WO',     'Aa',     'Ne',     'O',    'Ac',     'Pe'] },
+      { row: 6,  name: '馮嘉錂', duties: ['O',      'Ac',     'Ac',     'Aa',     'Ne',   'WO',     'Ad'] },
+      { row: 7,  name: '蘇靖珊', duties: ['Pa',     'Ed',     '9-6',    'WO',     'Aa',   'Ne',     'O'] },
+      { row: 8,  name: '葉曉彤', duties: ['WO',     'O',      'Ad',     'Ac',     'Ac',   'Aa',     'Ne'] },
+      { row: 9,  name: '黃雅倩', duties: ['O',      'Pa',     '11-8',   'Ad',     'Ed',   'WO',     'Aa'] },
+      { row: 10, name: '黃詩琪', duties: ['Ne',     'O',      'WO',     'Pe',     'Pa',   'Ed',     '11-8'] },
+      { row: 11, name: '李嘉琪', duties: ['Ae',     'Na',     'Ed',     'Pa',     'O',    '11-8',   'WO'] },
+      { row: 12, name: '',       duties: ['',       '',       '',       '',       '',     '',       ''] },
+      { row: 13, name: '陳曦彥', duties: ['Ec',     '11-8',   'Ae',     'Na',     'O',    'WO',     'SH'] },
+      { row: 14, name: '關鉦',   duties: ['Pe',     'Pu',     'SH',     'Ae',     'Na',   'O',      'WO'] },
+      { row: 15, name: '吳愷欣', duties: ['Pu',     'Pe',     'Pe',     'WO',     'Ae',   'Na',     'O'] },
+      { row: 16, name: '吳媛',   duties: ['AL',     'AL',     'AL',     'AL',     'AL',   'WO',     'O'] },
+      { row: 17, name: '吳珈翹', duties: ['O',      'Ad',     'Pa',     'Pu',     'Pe',   'WO',     'Ed'] },
+      { row: 18, name: '黃愛萍', duties: ['O',      'WO',     'SH',     'Ed',     'Ec',   'Ec',     'Pa'] },
+      { row: 19, name: '王曉雯', duties: ['11-8',   'Aa',     'Ne',     'O',      'WO',   'Pa',     'Ec'] },
+      { row: 20, name: '丘飛鵬', duties: ['Aa',     'Ne',     'O',      'Ec',     '11-8', 'Pe',     'WO'] },
+      { row: 21, name: '謝玉連', duties: ['Ac',     'Ae',     'Na',     'O',      'WO',   'Ae',     'Na'] }
     ]
   }
 };
