@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- onduty-watch v2026-12-21-2210 -->
+<!-- onduty-watch v2026-12-21-2232 -->
 <html lang="zh-HK">
 <head>
   <meta charset="UTF-8" />
@@ -24,6 +24,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang HK", sans-serif;
       overflow-x: hidden;
       touch-action: pan-y;
+      overscroll-behavior-y: none;
     }
     .app-shell {
       display: flex;
@@ -224,7 +225,7 @@
       font-weight: 800;
       padding: 24px 0;
     }
-    #ver { position: fixed; right: 6px; bottom: 4px; font-size: 10px; color: #52525b; z-index: 5; pointer-events: none; }
+    #ver { position: fixed; right: 6px; bottom: 4px; font-size: 15px; font-weight: 800; color: #d4d4d8; background: rgba(39,39,42,.85); border-radius: 6px; padding: 1px 6px; z-index: 5; pointer-events: none; }
   </style>
 </head>
 <body>
@@ -245,7 +246,7 @@
     <!-- 人員名單滑動區 -->
     <div id="staff-list-viewport" class="swipe-viewport"></div>
   </div>
-  <div id="ver">v2210</div>
+  <div id="ver">v2232</div>
 
   <script>
     const CLOUD_DB_ENDPOINT = '/api/duty-db';
@@ -567,47 +568,111 @@
       renderWatchView(dir);
     }
 
-    function isPullDownHome(dx, dy, dt, startScrollY) {
-      return startScrollY <= 2 && dy >= 90 && dt <= 450 && dy > Math.abs(dx) * 1.6;
+    // v2232: trigger during touchmove, not touchend. On watchOS the native
+    // vertical scroll (touch-action: pan-y, page taller than the watch face)
+    // takes over a pull-down and fires touchcancel instead of touchend, so a
+    // touchend-only check never ran. Once a downward pull from the top is
+    // detected we preventDefault (non-passive) so native scrolling cannot
+    // steal the gesture, and navigate as soon as the pull is long enough.
+    function isPullDownHome(dx, dy, startScrollY) {
+      return startScrollY <= 10 && dy >= 70 && dy > Math.abs(dx) * 1.4;
+    }
+    function isPullDownIntent(dx, dy, startScrollY) {
+      return startScrollY <= 10 && dy > 12 && dy > Math.abs(dx) * 1.2;
     }
 
     function initWatchSwipe() {
-      const root = document.getElementById('watch-root');
-      let startX = 0, startY = 0, startTime = 0, startScrollY = 0, tracking = false;
+      let startX = 0, startY = 0, lastX = 0, lastY = 0, startScrollY = 0;
+      let tracking = false, fired = false, pullIntent = false, horizIntent = false;
       let suppressClickUntil = 0;
 
-      root.addEventListener('click', e => {
+      document.addEventListener('click', e => {
         if (Date.now() < suppressClickUntil) {
           e.preventDefault();
           e.stopPropagation();
         }
       }, true);
 
-      root.addEventListener('touchstart', e => {
-        if (e.touches.length !== 1) return;
-        startX = e.touches[0].clientX;
-        startY = e.touches[0].clientY;
-        startTime = Date.now();
+      function goHome() {
+        if (fired) return;
+        fired = true;
+        suppressClickUntil = Date.now() + 600;
+        window.location.href = 'https://heiyin0728.github.io/watch/index.html';
+      }
+
+      function begin(x, y) {
+        startX = lastX = x;
+        startY = lastY = y;
         startScrollY = window.scrollY || window.pageYOffset || 0;
         tracking = true;
-      }, { passive: true });
+        fired = false;
+        pullIntent = false;
+        horizIntent = false;
+      }
 
-      root.addEventListener('touchend', e => {
-        if (!tracking || e.changedTouches.length !== 1) return;
-        tracking = false;
-        const dx = e.changedTouches[0].clientX - startX;
-        const dy = e.changedTouches[0].clientY - startY;
-        const dt = Date.now() - startTime;
-        if (isPullDownHome(dx, dy, dt, startScrollY)) {
-          suppressClickUntil = Date.now() + 350;
-          window.location.href = 'https://heiyin0728.github.io/watch/index.html';
-          return;
+      // Returns true when the caller should preventDefault this move.
+      function move(x, y) {
+        if (!tracking || fired) return false;
+        lastX = x; lastY = y;
+        const dx = x - startX;
+        const dy = y - startY;
+        if (!pullIntent && !horizIntent) {
+          if (isPullDownIntent(dx, dy, startScrollY)) pullIntent = true;
+          else if (Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy) * 1.2) horizIntent = true;
         }
-        if (Math.abs(dx) > 32 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-          suppressClickUntil = Date.now() + 350;
+        if (pullIntent) {
+          if (isPullDownHome(dx, dy, startScrollY)) goHome();
+          return true; // stop native scroll stealing the pull-down
+        }
+        return false;
+      }
+
+      function end(x, y) {
+        if (!tracking) return;
+        tracking = false;
+        if (fired) return;
+        const dx = x - startX;
+        const dy = y - startY;
+        // Fallbacks in case move events were sparse or the gesture was
+        // cancelled by the browser after a long enough pull.
+        if (!horizIntent && isPullDownHome(dx, dy, startScrollY)) { goHome(); return; }
+        if (!pullIntent && Math.abs(dx) > 32 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          suppressClickUntil = Date.now() + 600;
           stepShift(dx < 0 ? 1 : -1);
         }
+      }
+
+      document.addEventListener('touchstart', e => {
+        if (e.touches.length !== 1) { tracking = false; return; }
+        begin(e.touches[0].clientX, e.touches[0].clientY);
       }, { passive: true });
+
+      document.addEventListener('touchmove', e => {
+        if (e.touches.length !== 1) return;
+        if (move(e.touches[0].clientX, e.touches[0].clientY)) e.preventDefault();
+      }, { passive: false });
+
+      document.addEventListener('touchend', e => {
+        if (e.changedTouches.length !== 1) { tracking = false; return; }
+        end(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+      }, { passive: true });
+
+      document.addEventListener('touchcancel', () => {
+        // Native scroll cancelled the touch: judge by the last known point.
+        end(lastX, lastY);
+      }, { passive: true });
+
+      // Mouse fallback (desktop / simulator testing).
+      let mouseDown = false;
+      document.addEventListener('mousedown', e => { mouseDown = true; begin(e.clientX, e.clientY); });
+      document.addEventListener('mousemove', e => {
+        if (mouseDown && move(e.clientX, e.clientY)) e.preventDefault();
+      });
+      document.addEventListener('mouseup', e => {
+        if (!mouseDown) return;
+        mouseDown = false;
+        end(e.clientX, e.clientY);
+      });
     }
 
     function loadLocalCache() {
