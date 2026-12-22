@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- onduty-watch v2026-12-21-2232 -->
+<!-- onduty-watch v2026-12-22-1523 -->
 <html lang="zh-HK">
 <head>
   <meta charset="UTF-8" />
@@ -246,10 +246,12 @@
     <!-- 人員名單滑動區 -->
     <div id="staff-list-viewport" class="swipe-viewport"></div>
   </div>
-  <div id="ver">v2232</div>
+  <div id="ver">v1523</div>
 
   <script>
-    const CLOUD_DB_ENDPOINT = '/api/duty-db';
+    const DUTY_SITE = 'https://duty-sand.vercel.app';
+    const CLOUD_DB_ENDPOINT = DUTY_SITE + '/api/duty-db';
+    const DUTY_DATA_JS_URL = DUTY_SITE + '/duty-data.js';
     const STORAGE_KEY = 'qeh_aed_duty_v26';
     const WATCH_CACHE_KEY = 'qeh_watch_onduty_cache_v1';
     const ANCHOR_BASE_MONDAY = '2026-11-16';
@@ -688,34 +690,102 @@
       } catch (e) {}
     }
 
+    // v1523: 直接抽取 duty-sand.vercel.app 嘅 OnDuty 資料。
+    // 來源一：/api/duty-db（weeks + 大假 + 替位備註 + 食飯調動）；
+    // 來源二：/duty-data.js（window.EXTERNAL_WEEK_DATA，同主程式一樣係更期權威來源，
+    //         用 script 載入跨網域都得，唔受 CORS 限制）。
+    // 兩者合併，duty-data.js 嘅星期覆蓋 api 舊星期；全部失敗先用本機快取（黃點）。
+    function validWeeks(w) {
+      return !!(w && typeof w === 'object' && Object.keys(w).some(k =>
+        w[k] && Array.isArray(w[k].rows) && w[k].rows.length));
+    }
+    function mergeDutySources(apiData, jsWeeks) {
+      const out = { weeks: {}, al2026Rows: null, al2027Rows: null, puSubNotes: null, mealSwapsByDate: null, sources: [] };
+      if (apiData && validWeeks(apiData.weeks)) {
+        out.weeks = Object.assign({}, apiData.weeks);
+        out.sources.push('api');
+      }
+      if (apiData) {
+        if (Array.isArray(apiData.al2026Rows)) out.al2026Rows = apiData.al2026Rows;
+        if (Array.isArray(apiData.al2027Rows)) out.al2027Rows = apiData.al2027Rows;
+        if (apiData.puSubNotes) out.puSubNotes = apiData.puSubNotes;
+        if (apiData.mealSwapsByDate) out.mealSwapsByDate = apiData.mealSwapsByDate;
+      }
+      if (validWeeks(jsWeeks)) {
+        Object.assign(out.weeks, jsWeeks); // duty-data.js 權威，覆蓋 api
+        out.sources.push('duty-data.js');
+      }
+      return out;
+    }
+    async function fetchDutyApi() {
+      const bust = CLOUD_DB_ENDPOINT + '?_r=' + Date.now();
+      const routes = [bust,
+        'https://corsproxy.link/?url=' + encodeURIComponent(bust),
+        'https://api.allorigins.win/raw?url=' + encodeURIComponent(bust),
+        'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(bust)];
+      let lastErr = null;
+      for (const url of routes) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 7000);
+          const res = await fetch(url, { method: 'GET', cache: 'no-store', signal: controller.signal });
+          clearTimeout(timer);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          if (data && (validWeeks(data.weeks) || data.al2026Rows || data.al2027Rows)) return data;
+          throw new Error('api empty');
+        } catch (e) { lastErr = e; }
+      }
+      throw lastErr || new Error('api failed');
+    }
+    function loadDutyDataJs() {
+      return new Promise((resolve, reject) => {
+        const prev = window.EXTERNAL_WEEK_DATA;
+        const script = document.createElement('script');
+        const timer = setTimeout(() => { cleanup(); reject(new Error('duty-data.js timeout')); }, 8000);
+        function cleanup() { clearTimeout(timer); script.remove(); }
+        script.src = DUTY_DATA_JS_URL + '?v=' + Date.now();
+        script.onload = () => {
+          const data = window.EXTERNAL_WEEK_DATA;
+          cleanup();
+          if (validWeeks(data)) resolve(data);
+          else { window.EXTERNAL_WEEK_DATA = prev; reject(new Error('duty-data.js empty')); }
+        };
+        script.onerror = () => { cleanup(); reject(new Error('duty-data.js load failed')); };
+        document.head.appendChild(script);
+      });
+    }
+    let syncInFlight = false;
     async function syncFromCloud(manual = false) {
+      if (syncInFlight) return;
+      syncInFlight = true;
       const dot = document.getElementById('sync-dot');
       try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 6000);
-        const res = await fetch(CLOUD_DB_ENDPOINT, { method: 'GET', cache: 'no-store', signal: controller.signal });
-        clearTimeout(timer);
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-
-        const remote = await res.json();
-        if (remote && remote.weeks) {
-          state.weeks = remote.weeks;
-          if (Array.isArray(remote.al2026Rows)) state.al2026Rows = remote.al2026Rows;
-          if (Array.isArray(remote.al2027Rows)) state.al2027Rows = remote.al2027Rows;
-          if (remote.puSubNotes) state.puSubNotes = remote.puSubNotes;
-          if (remote.mealSwapsByDate) state.mealSwapsByDate = remote.mealSwapsByDate;
+        const [apiRes, jsRes] = await Promise.allSettled([fetchDutyApi(), loadDutyDataJs()]);
+        const merged = mergeDutySources(
+          apiRes.status === 'fulfilled' ? apiRes.value : null,
+          jsRes.status === 'fulfilled' ? jsRes.value : null);
+        if (!merged.sources.length || !validWeeks(merged.weeks)) throw new Error('no duty source');
+        state.weeks = merged.weeks;
+        if (merged.al2026Rows) state.al2026Rows = merged.al2026Rows;
+        if (merged.al2027Rows) state.al2027Rows = merged.al2027Rows;
+        if (merged.puSubNotes) state.puSubNotes = merged.puSubNotes;
+        if (merged.mealSwapsByDate) state.mealSwapsByDate = merged.mealSwapsByDate;
+        try {
           localStorage.setItem(WATCH_CACHE_KEY, JSON.stringify({
-            weeks: state.weeks,
-            al2026Rows: state.al2026Rows,
-            al2027Rows: state.al2027Rows,
-            puSubNotes: state.puSubNotes,
-            mealSwapsByDate: state.mealSwapsByDate
+            weeks: state.weeks, al2026Rows: state.al2026Rows, al2027Rows: state.al2027Rows,
+            puSubNotes: state.puSubNotes, mealSwapsByDate: state.mealSwapsByDate,
+            syncedAt: Date.now(), sources: merged.sources
           }));
-        }
+        } catch (e) {}
         dot.classList.remove('warn');
+        dot.title = '已同步 duty-sand（' + merged.sources.join(' + ') + '）';
         renderWatchView();
       } catch (e) {
-        dot.classList.add('warn');
+        dot.classList.add('warn'); // 本機快取／預設圖案，黃點標示非即時
+        dot.title = '未能連接 duty-sand，顯示本機快取';
+      } finally {
+        syncInFlight = false;
       }
     }
 
