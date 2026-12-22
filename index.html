@@ -2339,6 +2339,7 @@
       'Pu':   { work: '1345-2233', workStart: '13:45', workStartMin: 825,  workEndMin: 1353, mealStart: '18:00', mealStartMin: 1080, mealEndMin: 1140, mealText: '1800-1900', takeOverFromCodes: [], handoverToCodes: ['Na', 'Ne'] },
       'Ec':   { work: '1415-2303', workStart: '14:15', workStartMin: 855,  workEndMin: 1383, mealStart: '19:00', mealStartMin: 1140, mealEndMin: 1200, mealText: '1900-2000 (由11/8接手)', takeOverFromCodes: ['Ac'], handoverToCodes: ['Na', 'Ne'] },
       'Ed':   { work: '1415-2303', workStart: '14:15', workStartMin: 855,  workEndMin: 1383, mealStart: '20:00', mealStartMin: 1200, mealEndMin: 1260, mealText: '2000-2100 (由Pa接手)', takeOverFromCodes: ['Ad'], handoverToCodes: ['Na'] },
+      'Pd':   { work: '1345-2233', workStart: '13:45', workStartMin: 825,  workEndMin: 1353, mealStart: '20:00', mealStartMin: 1200, mealEndMin: 1260, mealText: '2000-2100 (由Pa接手)', takeOverFromCodes: ['Ad'], handoverToCodes: ['Na'] },
       'Na':   { work: '前夜2230-今朝0718', workStart: '22:30', workStartMin: 1350, workEndMin: 438,  mealStart: '01:30', mealStartMin: 90,   mealEndMin: 180,  mealText: '0130-0300', takeOverFromCodes: ['Pa', 'Ed'], handoverToCodes: ['Aa', 'Ad'] },
       'Ne':   { work: '前夜2230-今朝0718', workStart: '22:30', workStartMin: 1350, workEndMin: 438,  mealStart: '03:30', mealStartMin: 210,  mealEndMin: 300,  mealText: '0330-0500', takeOverFromCodes: ['Pe', 'Ec'], handoverToCodes: ['Ae', 'Ac'] }
     };
@@ -2643,6 +2644,8 @@
         if (mins >= 825 && mins < 1353) return 'G1H2/Cub';
       } else if (norm === 'Ed') {
         if (mins >= 855 && mins < 1383) return 'R房/Cub';
+      } else if (norm === 'Pd') {
+        if (mins >= 825 && mins < 1353) return 'R房/Cub';
       } else if (norm === 'Pu') {
         if (mins >= 825 && mins < 1353) return 'Cub';
       } else if (norm === '9/5' || norm === '9-6') {
@@ -2827,7 +2830,7 @@
       } else {
         const standardTwoLetterMap = {
           'AA': 'Aa', 'AC': 'Ac', 'AD': 'Ad', 'AE': 'Ae',
-          'PA': 'Pa', 'PE': 'Pe', 'PU': 'Pu', 'EC': 'Ec', 'ED': 'Ed',
+          'PA': 'Pa', 'PE': 'Pe', 'PU': 'Pu', 'EC': 'Ec', 'ED': 'Ed', 'PD': 'Pd',
           'NA': 'Na', 'NE': 'Ne'
         };
         if (standardTwoLetterMap[upper]) inner = standardTwoLetterMap[upper];
@@ -2928,6 +2931,7 @@
         if (['PA', 'PE', 'EC', 'ED'].includes(u)) {
           presentPSlots.add(c);
         }
+        if (u === 'PD') presentPSlots.add('Ed');
         if (u === 'SL' || u.startsWith('SL/')) {
           const parts = c.split('/');
           if (parts.length > 1 && ['Pa', 'Pe', 'Ec', 'Ed'].includes(sanitizeTwoLetterDutyCode(parts[1]))) {
@@ -3911,10 +3915,10 @@
       const c = unwrapBracketDuty(code);
       if (!c || isLeaveOrOffCode(c) || isMidShiftCode(c)) return false;
       const upper = c.toUpperCase();
-      if (['PA', 'PE', 'PU', 'EC', 'ED', 'P'].includes(upper)) return true;
+      if (['PA', 'PE', 'PU', 'EC', 'ED', 'PD', 'P'].includes(upper)) return true;
       if (c.includes('/')) {
         const parts = c.split('/').map(s => s.trim().toUpperCase());
-        return parts.some(p => ['PA', 'PE', 'PU', 'EC', 'ED', 'P'].includes(p));
+        return parts.some(p => ['PA', 'PE', 'PU', 'EC', 'ED', 'PD', 'P'].includes(p));
       }
       return false;
     }
@@ -4132,9 +4136,7 @@
     function padDutyCardsWithMissingSlots(workingStaffList, requiredCoreCodes, allDayRoster) {
       const displayList = workingStaffList.map(p => ({ ...p, isDisabledEmpty: false }));
       const presentNormCodes = new Set(
-        workingStaffList
-          .filter(p => !hasSquareBrackets(p.code))
-          .map(p => normalizeDutyCode(p.code))
+        workingStaffList.map(p => normalizeDutyCode(p.code) === 'Pd' ? 'Ed' : normalizeDutyCode(p.code))
       );
 
       requiredCoreCodes.forEach(reqCode => {
@@ -4358,10 +4360,10 @@
         leftIsTonightNight = true;
       }
 
-      const leftActiveCount = leftList.filter(p => !p.isDisabledEmpty && !hasSquareBrackets(p.code)).length;
-      const rightActiveCount = rightList.filter(p => !p.isDisabledEmpty && !hasSquareBrackets(p.code)).length;
-      const midActiveCount = midStaff.filter(p => !hasSquareBrackets(p.code)).length;
-      const todayCellNCount = todayCellNStaff.filter(p => !hasSquareBrackets(p.code)).length;
+      const leftActiveCount = leftList.filter(p => !p.isDisabledEmpty).length;
+      const rightActiveCount = rightList.filter(p => !p.isDisabledEmpty).length;
+      const midActiveCount = midStaff.length;
+      const todayCellNCount = todayCellNStaff.length;
 
       document.getElementById('current-shift-title').textContent = leftTitle;
       document.getElementById('current-shift-tag').textContent = slot === 'N' ? 'N Duty' : `${slot} Duty`;
@@ -6046,7 +6048,7 @@
     }
 
 
-    /* 向下快速拉動返回 watch 主頁（v2026-12-21-2208）
+    /* 向下快速拉動返回 watch 主頁（v2026-12-22-1624）
        只在頁面頂部（scrollY<=2）快速下拉（dy>=90、450ms 內、垂直主導）觸發；
        正常捲動、已捲離頂部、表格橫滑、modal 開啟或有未儲存編輯時不觸發。 */
     function pullDownHomeOk(dx, dy, dtMs, startScrollY) {
@@ -6104,6 +6106,6 @@
 
     window.addEventListener('DOMContentLoaded', initApp);
   </script>
-  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-21-2208</div>
+  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-22-1624</div>
 </body>
 </html>
