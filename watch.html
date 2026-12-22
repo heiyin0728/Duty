@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- onduty-watch v2026-12-22-1527 -->
+<!-- onduty-watch v2026-12-22-1552 -->
 <html lang="zh-HK">
 <head>
   <meta charset="UTF-8" />
@@ -246,7 +246,7 @@
     <!-- 人員名單滑動區 -->
     <div id="staff-list-viewport" class="swipe-viewport"></div>
   </div>
-  <div id="ver">v1527</div>
+  <div id="ver">v1552</div>
 
   <script>
     const DUTY_SITE = 'https://duty-sand.vercel.app';
@@ -300,6 +300,8 @@
       'Pu': { workStartMin: 825, workEndMin: 1353, mealStartMin: 1080, mealEndMin: 1140 },
       'Ec': { workStartMin: 855, workEndMin: 1383, mealStartMin: 1140, mealEndMin: 1200 },
       'Ed': { workStartMin: 855, workEndMin: 1383, mealStartMin: 1200, mealEndMin: 1260 },
+      // Pd：P 更返工放工時間（13:45–22:33），食飯時間等同 Ed（20:00–21:00）。
+      'Pd': { workStartMin: 825, workEndMin: 1353, mealStartMin: 1200, mealEndMin: 1260 },
       'Na': { workStartMin: 1350, workEndMin: 438, mealStartMin: 90, mealEndMin: 180 },
       'Ne': { workStartMin: 1350, workEndMin: 438, mealStartMin: 210, mealEndMin: 300 }
     };
@@ -358,14 +360,9 @@
       const s = (c || '').trim();
       return (s.startsWith('[') && s.endsWith(']') && s.length >= 3) ? s.slice(1, -1).trim() : s;
     }
-    function hasBrackets(c) {
-      const s = (c || '').trim();
-      return s.startsWith('[') && s.endsWith(']') && s.length >= 3;
-    }
-    // v1527: DutyList 嘅 Pd 係 P 更，直接代替 Ed（分類、優先次序、食飯時間、顯示全部跟 Ed）。
-    function isPdCode(raw) {
-      return String(raw || '').replace(/[\[\]\s]/g, '').toUpperCase() === 'PD';
-    }
+    // v1552: 凡有 [] 符號嘅代碼都入 OnDuty，顯示連符號照 DutyList 原樣（例如 [Pa]、[P]d）；
+    // 分類／優先次序／時間規格跟括號入面嘅代碼。Pd 係 P 更，優先次序同 Ed 同位、
+    // 食飯跟 Ed（20:00–21:00），返工放工跟 P 更（13:45–22:33）。
     function normalizeCode(raw) {
       // 去走括號，令 [Pd]、[P]d 同 Pd 一樣處理。
       let c = String(raw || '').replace(/[\[\]]/g, '').trim();
@@ -376,7 +373,7 @@
         if (['O', 'WO', 'OW', 'AL', 'SH', 'PH', 'SL'].includes(p0.toUpperCase()) && p1 && p1 !== '替') return normalizeCode(p1);
         return normalizeCode(p0);
       }
-      const map = { 'AA': 'Aa', 'AC': 'Ac', 'AD': 'Ad', 'AE': 'Ae', 'PA': 'Pa', 'PE': 'Pe', 'PU': 'Pu', 'EC': 'Ec', 'ED': 'Ed', 'PD': 'Ed', 'NA': 'Na', 'NE': 'Ne' };
+      const map = { 'AA': 'Aa', 'AC': 'Ac', 'AD': 'Ad', 'AE': 'Ae', 'PA': 'Pa', 'PE': 'Pe', 'PU': 'Pu', 'EC': 'Ec', 'ED': 'Ed', 'PD': 'Pd', 'NA': 'Na', 'NE': 'Ne' };
       return map[c.toUpperCase()] || c;
     }
 
@@ -408,9 +405,10 @@
           const rawCell = r.duties?.[dayIdx] || '';
           const code = unwrapBracket(rawCell);
           const up = code.toUpperCase();
-          // Pd 代替 Ed，計入已有人做 Ed；其他括號代碼維持唔計。
+          // Pd 覆蓋 Ed 位，計入已有人做 Ed（SL 替位唔會重派 Ed）；括號代碼一樣計入覆蓋。
           const norm = normalizeCode(rawCell);
-          if (['Pa', 'Pe', 'Ec', 'Ed'].includes(norm) && (!String(rawCell).includes('[') || isPdCode(rawCell))) presentP.add(norm);
+          const coverSlot = norm === 'Pd' ? 'Ed' : norm;
+          if (['Pa', 'Pe', 'Ec', 'Ed'].includes(coverSlot)) presentP.add(coverSlot);
           if (up === 'SL' || up.startsWith('SL/')) {
             slStaff = r.name;
             const parts = code.split('/');
@@ -424,18 +422,24 @@
         if (slStaff && !slSlot) {
           slSlot = ['Pa', 'Ec', 'Ed', 'Pe'].find(s => !presentP.has(s)) || '';
         }
+        // SL 原位已被人覆蓋（例如 Pd 覆蓋 Ed）就唔好再派 Pu 重做同一位。
+        if (slStaff && slSlot && presentP.has(slSlot === 'Pd' ? 'Ed' : slSlot)) {
+          slSlot = ['Pa', 'Ec', 'Ed', 'Pe'].find(s => !presentP.has(s)) || '';
+        }
 
         return weekObj.rows.map((r, idx) => {
           const raw = (r.duties?.[dayIdx] || '').trim();
-          // 括號代碼照舊排除，唯獨 [Pd]／[P]d 當 Ed 入 P 更名單。
-          if (!r.name || (hasBrackets(raw) && !isPdCode(raw))) return null;
+          if (!r.name) return null;
+          // code 係括號入面嘅代碼（分類／時間用）；display 連 [] 符號照原樣顯示。
           let code = normalizeCode(raw);
+          let display = /[\[\]]/.test(raw) ? raw : code;
           let puNote = state.puSubNotes[`${dateStr}_${r.name}`] || '';
           if (code === 'Pu' && slStaff && slSlot) {
             code = slSlot;
+            display = slSlot;
             puNote = `替${slStaff}`;
           }
-          return { row: r.row || idx + 1, name: r.name, code, puNote };
+          return { row: r.row || idx + 1, name: r.name, code, display, puNote };
         }).filter(Boolean);
       }
 
@@ -447,7 +451,7 @@
         if (!staffName) return null;
         const al = getAlOverride(staffName, dateStr);
         const code = al || normalizeCode(IMAGE3_DEFAULT_PATTERN[idx]?.[dayIdx] || '');
-        return { row: idx + 1, name: staffName, code, puNote: '' };
+        return { row: idx + 1, name: staffName, code, display: code, puNote: '' };
       }).filter(Boolean);
     }
 
@@ -506,7 +510,7 @@
         (target.slot === 'N' ? ' night' : '') +
         (state.shiftOffset !== 0 ? ' past-future' : '');
 
-      const priorityMap = { 'Aa': 1, 'Ac': 2, 'Ad': 3, 'Ae': 4, 'Pa': 1, 'Ec': 2, 'Pe': 3, 'Ed': 4, 'Pu': 5, 'Na': 1, 'Ne': 2, '11-8': 1, '11/8': 1, '9-6': 2, '9/5': 2 };
+      const priorityMap = { 'Aa': 1, 'Ac': 2, 'Ad': 3, 'Ae': 4, 'Pa': 1, 'Ec': 2, 'Pe': 3, 'Ed': 4, 'Pd': 4, 'Pu': 5, 'Na': 1, 'Ne': 2, '11-8': 1, '11/8': 1, '9-6': 2, '9/5': 2 };
       const sortFn = (a, b) => (priorityMap[a.code] || 99) - (priorityMap[b.code] || 99) || a.row - b.row;
 
       let mainList = [];
@@ -521,7 +525,7 @@
       } else if (target.slot === 'P') {
         document.getElementById('shift-title').textContent = 'P';
         const dayRoster = getRosterForDate(target.dateStr);
-        mainList = dayRoster.filter(p => ['Pa', 'Pe', 'Pu', 'Ec', 'Ed'].includes(p.code)).sort(sortFn);
+        mainList = dayRoster.filter(p => ['Pa', 'Pe', 'Pu', 'Ec', 'Ed', 'Pd'].includes(p.code)).sort(sortFn);
         midList = dayRoster.filter(p => ['11-8', '11/8', '9-6', '9/5'].includes(p.code)).sort(sortFn);
       } else {
         isNight = true;
@@ -541,7 +545,7 @@
               ${st.html}
               ${puBadge}
             </div>
-            <span class="duty-pill ${pillExtraCls}">${p.code}</span>
+            <span class="duty-pill ${pillExtraCls}">${p.display || p.code}</span>
           </div>
         `;
       };
