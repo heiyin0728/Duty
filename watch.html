@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- onduty-watch v2026-12-22-1523 -->
+<!-- onduty-watch v2026-12-22-1527 -->
 <html lang="zh-HK">
 <head>
   <meta charset="UTF-8" />
@@ -246,7 +246,7 @@
     <!-- 人員名單滑動區 -->
     <div id="staff-list-viewport" class="swipe-viewport"></div>
   </div>
-  <div id="ver">v1523</div>
+  <div id="ver">v1527</div>
 
   <script>
     const DUTY_SITE = 'https://duty-sand.vercel.app';
@@ -362,16 +362,21 @@
       const s = (c || '').trim();
       return s.startsWith('[') && s.endsWith(']') && s.length >= 3;
     }
+    // v1527: DutyList 嘅 Pd 係 P 更，直接代替 Ed（分類、優先次序、食飯時間、顯示全部跟 Ed）。
+    function isPdCode(raw) {
+      return String(raw || '').replace(/[\[\]\s]/g, '').toUpperCase() === 'PD';
+    }
     function normalizeCode(raw) {
-      let c = unwrapBracket(raw);
+      // 去走括號，令 [Pd]、[P]d 同 Pd 一樣處理。
+      let c = String(raw || '').replace(/[\[\]]/g, '').trim();
       if (!c) return '';
       if (c.includes('/')) {
         const [p0, p1] = c.split('/').map(x => x.trim());
         if ((p1 || '').toUpperCase() === 'N') return (p0.toUpperCase() === 'AE' || p0.toUpperCase() === 'AC') ? 'Ne' : 'Na';
-        if (['O', 'WO', 'OW', 'AL', 'SH', 'PH', 'SL'].includes(p0.toUpperCase()) && p1 && p1 !== '替') return p1;
-        return p0;
+        if (['O', 'WO', 'OW', 'AL', 'SH', 'PH', 'SL'].includes(p0.toUpperCase()) && p1 && p1 !== '替') return normalizeCode(p1);
+        return normalizeCode(p0);
       }
-      const map = { 'AA': 'Aa', 'AC': 'Ac', 'AD': 'Ad', 'AE': 'Ae', 'PA': 'Pa', 'PE': 'Pe', 'PU': 'Pu', 'EC': 'Ec', 'ED': 'Ed', 'NA': 'Na', 'NE': 'Ne' };
+      const map = { 'AA': 'Aa', 'AC': 'Ac', 'AD': 'Ad', 'AE': 'Ae', 'PA': 'Pa', 'PE': 'Pe', 'PU': 'Pu', 'EC': 'Ec', 'ED': 'Ed', 'PD': 'Ed', 'NA': 'Na', 'NE': 'Ne' };
       return map[c.toUpperCase()] || c;
     }
 
@@ -400,9 +405,12 @@
         let slStaff = '';
         const presentP = new Set();
         weekObj.rows.forEach((r, idx) => {
-          const code = unwrapBracket(r.duties?.[dayIdx] || '');
+          const rawCell = r.duties?.[dayIdx] || '';
+          const code = unwrapBracket(rawCell);
           const up = code.toUpperCase();
-          if (['PA', 'PE', 'EC', 'ED'].includes(up)) presentP.add(normalizeCode(code));
+          // Pd 代替 Ed，計入已有人做 Ed；其他括號代碼維持唔計。
+          const norm = normalizeCode(rawCell);
+          if (['Pa', 'Pe', 'Ec', 'Ed'].includes(norm) && (!String(rawCell).includes('[') || isPdCode(rawCell))) presentP.add(norm);
           if (up === 'SL' || up.startsWith('SL/')) {
             slStaff = r.name;
             const parts = code.split('/');
@@ -419,7 +427,8 @@
 
         return weekObj.rows.map((r, idx) => {
           const raw = (r.duties?.[dayIdx] || '').trim();
-          if (!r.name || hasBrackets(raw)) return null;
+          // 括號代碼照舊排除，唯獨 [Pd]／[P]d 當 Ed 入 P 更名單。
+          if (!r.name || (hasBrackets(raw) && !isPdCode(raw))) return null;
           let code = normalizeCode(raw);
           let puNote = state.puSubNotes[`${dateStr}_${r.name}`] || '';
           if (code === 'Pu' && slStaff && slSlot) {
