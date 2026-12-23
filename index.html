@@ -1281,7 +1281,7 @@
 
           <div id="predict-off-staff-panel" class="off-staff-box">
             <div class="toolbar">
-              <strong id="predict-off-staff-title" style="font-size:11px;color:#9f1239;">當日休假 /假期同事（O / WO / OW / SH / PH / AL）</strong>
+              <strong id="predict-off-staff-title" style="font-size:11px;color:#9f1239;">當日休假 /假期同事（O / WO / SH / PH / AL）</strong>
               <span id="predict-off-staff-count" style="font-size:10px;font-weight:800;color:#be123c;">0人</span>
             </div>
             <div id="predict-off-staff-cards" class="off-staff-grid"></div>
@@ -1502,7 +1502,7 @@
           <div class="duty-picker-grid">
             <button type="button" onclick="applySelectedDutyFromPicker('O')" class="duty-opt-btn duty-font">O<small>例休</small></button>
             <button type="button" onclick="applySelectedDutyFromPicker('WO')" class="duty-opt-btn duty-font">WO<small>週休</small></button>
-            <button type="button" onclick="applySelectedDutyFromPicker('OW')" class="duty-opt-btn duty-font">OW<small>補假</small></button>
+            <button type="button" onclick="applySelectedDutyFromPicker('WO')" class="duty-opt-btn duty-font">WO<small>補假</small></button>
             <button type="button" onclick="applySelectedDutyFromPicker('AL')" class="duty-opt-btn duty-font">AL<small>年假</small></button>
             <button type="button" onclick="applySelectedDutyFromPicker('SH')" class="duty-opt-btn duty-font">SH<small>勞工假</small></button>
             <button type="button" onclick="applySelectedDutyFromPicker('SH/替')" class="duty-opt-btn duty-font">SH/替<small>假/替位</small></button>
@@ -2823,8 +2823,9 @@
       inner = inner.replace(/SH\/替位/g, 'SH/替');
 
       const upper = inner.toUpperCase();
-      if (upper === 'WO OWING' || upper.includes('OWING')) {
-        inner = 'OW';
+      if (upper.replace(/\s+/g, '') === 'WOOWING' || upper.includes('OWING') || upper === 'OW') {
+        // WO owing 一律寫 WO（唔寫 OW、唔留空格）
+        inner = 'WO';
       } else if (upper === 'O') {
         inner = 'O';
       } else {
@@ -6048,7 +6049,7 @@
     }
 
 
-    /* 向下快速拉動返回 watch 主頁（v2026-12-22-1624）
+    /* 向下快速拉動返回 watch 主頁（v2026-12-23-1509）
        只在頁面頂部（scrollY<=2）快速下拉（dy>=90、450ms 內、垂直主導）觸發；
        正常捲動、已捲離頂部、表格橫滑、modal 開啟或有未儲存編輯時不觸發。 */
     function pullDownHomeOk(dx, dy, dtMs, startScrollY) {
@@ -6106,6 +6107,6 @@
 
     window.addEventListener('DOMContentLoaded', initApp);
   </script>
-  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-22-1624</div>
+  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-23-1509</div>
 </body>
 </html>
