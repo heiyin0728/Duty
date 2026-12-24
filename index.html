@@ -185,13 +185,13 @@
       padding: 5px 9px; border-radius: 6px; font-size: 12px; font-weight: 700;
       background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;
     }
+    .btn-export-sm { padding:2px 6px !important; font-size:10px !important; border-radius:5px !important; }
     .btn-teal { background: #0f766e !important; color: #fff !important; border-color: #0f766e !important; }
     .btn-emerald { background: #059669 !important; color: #fff !important; border-color: #059669 !important; }
     .btn-blue { background: #0284c7 !important; color: #fff !important; border-color: #0284c7 !important; }
     .btn-indigo { background: #4f46e5 !important; color: #fff !important; border-color: #4f46e5 !important; }
     .btn-amber { background: #d97706 !important; color: #fff !important; border-color: #d97706 !important; }
     .btn-rose { background: #fff1f2 !important; color: #be123c !important; border-color: #fda4af !important; }
-    .btn-rose-armed { background: #e11d48 !important; color: #fff !important; border-color: #be123c !important; }
     .input-box {
       border: 1px solid #cbd5e1; border-radius: 6px; padding: 4px 6px; font-size: 12px;
       font-weight: 600; color: #1e293b; background: #fff;
@@ -1157,9 +1157,9 @@
       <div class="card card-pad toolbar-center">
         <div class="flex-center">
           <select id="week-selector" onchange="selectWeek(this.value)" class="input-box"></select>
-          <button type="button" id="btn-delete-week" onclick="handleDeleteWeekClick()" class="btn-sm btn-rose">刪除本週</button>
+          <button type="button" id="btn-roster-today" onclick="goToRosterToday()" class="btn-sm btn-teal">今日</button>
           <a href="https://docs.google.com/spreadsheets/d/17wae7UwtU93GSEDcq-tZ1Uptj3mL2hEaxYcKSTvePD4/edit?usp=drivesdk" target="_blank" rel="noopener noreferrer" class="btn-sm" style="background:#eff6ff;color:#1d4ed8;border-color:#93c5fd;">調更</a>
-          <button type="button" id="btn-export-duty-data" onclick="exportDutyDataJs()" class="btn-sm" style="background:#ecfdf5;color:#047857;border-color:#6ee7b7;">⬇ 匯出 duty-data.js <span id="pending-js-badge" style="display:none;background:#be123c;color:#fff;border-radius:8px;padding:0 6px;font-weight:800;"></span></button>
+          <button type="button" id="btn-export-duty-data" onclick="exportDutyDataJs()" class="btn-sm btn-export-sm" style="background:#ecfdf5;color:#047857;border-color:#6ee7b7;" title="匯出 duty-data.js">⬇ JS <span id="pending-js-badge" style="display:none;background:#be123c;color:#fff;border-radius:8px;padding:0 6px;font-weight:800;"></span></button>
 
         </div>
         <div style="font-size:11px;color:#475569;font-weight:600;width:100%;">
@@ -1171,7 +1171,7 @@
       <div id="pending-js-bar" class="pending-confirm-banner hidden" style="background:#fff7ed;border-color:#fdba74;">
         <div id="pending-js-text" style="font-size:12px;font-weight:800;color:#9a3412;"></div>
         <div class="flex-row">
-          <button type="button" onclick="exportDutyDataJs()" class="btn-sm btn-emerald">⬇ 匯出 duty-data.js</button>
+          <button type="button" onclick="exportDutyDataJs()" class="btn-sm btn-emerald btn-export-sm" title="匯出 duty-data.js">⬇ JS</button>
           <button type="button" onclick="discardPendingJsEdits()" class="btn-sm btn-rose">放棄待匯出改動</button>
         </div>
       </div>
@@ -1608,7 +1608,7 @@
         <div class="sub-box" style="background:#ecfdf5;border-color:#a7f3d0;padding:8px;display:flex;flex-direction:column;gap:6px;">
           <strong style="color:#065f46;">⬇ 匯出 duty-data.js</strong>
           <div style="font-size:11px;color:#475569;line-height:1.5;">app 內改更會先存本機（重新整理不會消失）。按匯出下載完整新 duty-data.js，再上載到 GitHub 覆蓋舊檔案；部署後重新整理，待匯出提示會自動消失。</div>
-          <button onclick="exportDutyDataJs()" class="btn-sm btn-emerald" style="padding:7px;">⬇ 匯出 duty-data.js</button>
+          <button onclick="exportDutyDataJs()" class="btn-sm btn-emerald btn-export-sm" title="匯出 duty-data.js">⬇ JS</button>
         </div>
 
         <div class="toolbar sub-box" style="background:#f0f9ff;border-color:#bae6fd;padding:8px;">
@@ -2039,7 +2039,7 @@
       { wk: 10, startDate: '2027-03-01', endDate: '2027-03-07', names: ['黃詩琪', '蘇靖珊', ''] },
       { wk: 11, startDate: '2027-03-08', endDate: '2027-03-14', names: ['', '', ''] },
       { wk: 12, startDate: '2027-03-15', endDate: '2027-03-21', names: ['黃愛萍', '王曉雯', ''] },
-      { wk: 13, startDate: '2027-03-22', endDate: '2027-03-28', names: ['葉曉彤', '梅潔瑜', ''] },
+      { wk: 13, startDate: '2027-03-22', endDate: '2027-03-28', names: ['葉曉彤', '', ''] },
       { wk: 14, startDate: '2027-03-29', endDate: '2027-04-04', names: ['陳曦彥', '謝玉連', ''] },
       { wk: 15, startDate: '2027-04-05', endDate: '2027-04-11', names: ['黃愛萍', '馮嘉錂', ''] },
       { wk: 16, startDate: '2027-04-12', endDate: '2027-04-18', names: ['黃詩琪', '王曉雯', ''] },
@@ -2055,7 +2055,7 @@
       { wk: 26, startDate: '2027-06-21', endDate: '2027-06-27', names: ['馮嘉錂', '', ''] },
       { wk: 27, startDate: '2027-06-28', endDate: '2027-07-04', names: ['', '', ''] },
       { wk: 28, startDate: '2027-07-05', endDate: '2027-07-11', names: ['馮玉琼', '', ''] },
-      { wk: 29, startDate: '2027-07-12', endDate: '2027-07-18', names: ['梅潔瑜', '', ''] },
+      { wk: 29, startDate: '2027-07-12', endDate: '2027-07-18', names: ['', '', ''] },
       { wk: 30, startDate: '2027-07-19', endDate: '2027-07-25', names: ['謝玉連', '陳曦彥', ''] },
       { wk: 31, startDate: '2027-07-26', endDate: '2027-08-01', names: ['葉曉彤', '丘飛鵬', ''] },
       { wk: 32, startDate: '2027-08-02', endDate: '2027-08-08', names: ['葉曉彤', '丘飛鵬', ''] },
@@ -2072,7 +2072,7 @@
       { wk: 43, startDate: '2027-10-18', endDate: '2027-10-24', names: ['黃詩琪', '朱翠君', ''] },
       { wk: 44, startDate: '2027-10-25', endDate: '2027-10-31', names: ['黃愛萍', '吳珈翹', ''] },
       { wk: 45, startDate: '2027-11-01', endDate: '2027-11-07', names: ['馮玉琼', '吳媛', ''] },
-      { wk: 46, startDate: '2027-11-08', endDate: '2027-11-14', names: ['侯嘉敏', '梅潔瑜', ''] },
+      { wk: 46, startDate: '2027-11-08', endDate: '2027-11-14', names: ['侯嘉敏', '', ''] },
       { wk: 47, startDate: '2027-11-15', endDate: '2027-11-21', names: ['馮嘉錂', '李嘉琪', ''] },
       { wk: 48, startDate: '2027-11-22', endDate: '2027-11-28', names: ['李嘉琪', '朱翠君', ''] },
       { wk: 49, startDate: '2027-11-29', endDate: '2027-12-05', names: ['黃雅倩', '馮玉琼', ''] },
@@ -2158,25 +2158,17 @@
     function format118SwapDatePhrase(targetDateStr) {
       const todayStr = getTodayLocalStr();
       const tomorrowStr = addDaysToDateStr(todayStr, 1);
-      if (targetDateStr === tomorrowStr) return '聽日';
-      if (targetDateStr > tomorrowStr) {
-        const d = parseLocalDate(targetDateStr);
-        const dd = String(d.getDate()).padStart(2, '0');
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        const wDays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
-        return `${dd}/${mm} ${wDays[d.getDay()]}`;
-      }
       if (targetDateStr === todayStr) return '今日';
+      if (targetDateStr === tomorrowStr) return '聽日';
       const d = parseLocalDate(targetDateStr);
       const dd = String(d.getDate()).padStart(2, '0');
       const mm = String(d.getMonth() + 1).padStart(2, '0');
-      const wDays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
-      return `${dd}/${mm} ${wDays[d.getDay()]}`;
+      return `${dd}/${mm}`;
     }
 
     function build118SwapWhatsAppMessage(targetDateStr) {
       const datePhrase = format118SwapDatePhrase(targetDateStr);
-      return `我${datePhrase}係118,可以同你調食飯嗎？`;
+      return `${datePhrase}我係118,可唔可以同你調食飯`;
     }
 
     const HKO_RHRREAD_URL = 'https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=rhrread&lang=tc';
@@ -2490,7 +2482,7 @@
 
     function getSlotByCurrentClockTime(dateObj = new Date()) {
       const mins = dateObj.getHours() * 60 + dateObj.getMinutes();
-      if (mins >= 420 && mins < 948) return 'A';
+      if (mins >= 300 && mins < 948) return 'A'; // A Duty 頁面提早當日 05:00 顯示
       if (mins >= 948 && mins < 1350) return 'P';
       return 'N';
     }
@@ -2510,7 +2502,7 @@
 
       const liveBadge = document.getElementById('live-today-clock-badge');
       if (liveBadge) {
-        const overnightNote = (autoSlot === 'N' && mins < 420) ? ` · 今日格仔N(昨夜起)` : '';
+        const overnightNote = (autoSlot === 'N' && mins < 300) ? ` · 今日格仔N(昨夜起)` : '';
         liveBadge.textContent = `現時：${hh}:${mm}:${ss}（${autoSlot} Duty${overnightNote}）`;
       }
 
@@ -2846,6 +2838,13 @@
 
     // 由 2027-01-18 起梅潔瑜名字刪除，保留空白行跟 21 行輪替每星期向下移一行
     const REMOVED_STAFF_FROM_MONDAY = { '梅潔瑜': '2027-01-18' };
+    // 梅潔瑜已於 2027-01-10 離職：更期預測由 2027-01-11 起不再預測，
+    // 2027大假表由 2027-01-11 起剔除其姓名（DutyList 1月11日週保留名字不變）
+    const RESIGNED_STAFF_LAST_DAY = { '梅潔瑜': '2027-01-10' };
+    function isResignedStaffOnDate(staffName, dateStr) {
+      const lastDay = RESIGNED_STAFF_LAST_DAY[normalizeStaffNameForMatch(staffName)];
+      return Boolean(lastDay && dateStr > lastDay);
+    }
 
     function getExpectedRosterForWeek(mondayStr) {
       const baseMon = parseLocalDate(ANCHOR_BASE_MONDAY);
@@ -3032,11 +3031,11 @@
         wk: r.wk || (idx + 1),
         startDate: r.startDate,
         endDate: r.endDate,
-        names: [
-          normalizeStaffNameForMatch(r.names?.[0] || ''),
-          normalizeStaffNameForMatch(r.names?.[1] || ''),
-          normalizeStaffNameForMatch(r.names?.[2] || '')
-        ]
+        names: [0, 1, 2].map(i => {
+          const n = normalizeStaffNameForMatch(r.names?.[i] || '');
+          // 離職後大假名單剔除（梅潔瑜 2027-01-10 後）
+          return isResignedStaffOnDate(n, r.startDate) ? '' : n;
+        })
       }));
     }
 
@@ -3151,6 +3150,8 @@
       startWeeklyAlSheetsMonitor();
       updateAlarmUI();
       updateBackupUI();
+      const _todayMon = pickRosterTodayMonday();
+      if (_todayMon) appState.currentWeekMonday = _todayMon;
       renderAll();
       updatePendingJsUI();
 
@@ -3475,7 +3476,7 @@
           updatedAny = true;
         }
         if (rows27.length > 0 && JSON.stringify(rows27) !== JSON.stringify(appState.al2027Rows)) {
-          appState.al2027Rows = rows27;
+          appState.al2027Rows = cleanAlRowsArray(rows27);
           updatedAny = true;
         }
 
@@ -3617,7 +3618,9 @@
       const n2 = normalizeStaffNameForMatch(document.getElementById('al2027-edit-n2').value);
       const n3 = normalizeStaffNameForMatch(document.getElementById('al2027-edit-n3').value);
 
-      appState.al2027Rows[editingAl2027RowIdx].names = [n1, n2, n3];
+      const editRowStart = appState.al2027Rows[editingAl2027RowIdx].startDate;
+      appState.al2027Rows[editingAl2027RowIdx].names = [n1, n2, n3]
+        .map(n => isResignedStaffOnDate(n, editRowStart) ? '' : n);
 
       saveAlSheetsLocal();
       closeAl2027EditModal();
@@ -3628,6 +3631,7 @@
     function getAnnualLeaveOverrideDutyForStaff(staffName, targetDateStr) {
       const cleanName = normalizeStaffNameForMatch(staffName);
       if (!cleanName || !targetDateStr) return '';
+      if (isResignedStaffOnDate(cleanName, targetDateStr)) return '';
 
       const combinedAlLists = [...(appState.al2026Rows || []), ...(appState.al27Rows || appState.al2027Rows || [])];
 
@@ -3994,7 +3998,7 @@
         updateLiveClockAndAutoSlot(true);
         renderTodayView();
       }
-      if (tab === 'roster') renderRosterTable();
+      if (tab === 'roster') { if (appState.pendingRosterChanges.length === 0) goToRosterToday(); else renderRosterTable(); }
       if (tab === 'predict') runRowCyclePrediction(false);
       if (tab === 'al2027') render2027AlTable();
     }
@@ -4340,21 +4344,20 @@
         const nowForNight = new Date();
         const nowMinsForNight = nowForNight.getHours() * 60 + nowForNight.getMinutes();
         const isEarlyMorningCurrentNight = (dateStr === getTodayLocalStr() && nowMinsForNight < 438);
+        // N Duty 右卡一律「明早 A Duty」：抽所選日期下一日的 A 更姓名
+        // （凌晨正在當值的夜更亦然，例如 24/12 凌晨顯示 25/12 明早 A）
+        rightList = padDutyCardsWithMissingSlots(nextDayMorningAStaff, ['Aa', 'Ac', 'Ad', 'Ae'], allNextDayStaff);
+        rightTitle = `明早 A Duty（${formatDateToDdMm(nextDateStr)}）`;
+        rightTargetDate = nextDateStr;
         if (isEarlyMorningCurrentNight) {
           // 午夜後至 07:18：正在當值的夜更是「今日格仔 N」（昨夜 22:30 開工），不是今晚的下一更 N
           leftList = todayCellNStaff;
-          rightList = padDutyCardsWithMissingSlots(aStaff, ['Aa', 'Ac', 'Ad', 'Ae'], allTodayStaff);
           leftTitle = `N Duty（昨夜22:30開工 · 今日${formatDateToDdMm(dateStr)}格）`;
-          rightTitle = `今早 A Duty（${formatDateToDdMm(dateStr)}）`;
           leftTargetDate = dateStr;
-          rightTargetDate = dateStr;
         } else {
           leftList = nextDayCellNStaff;
-          rightList = padDutyCardsWithMissingSlots(nextDayMorningAStaff, ['Aa', 'Ac', 'Ad', 'Ae'], allNextDayStaff);
           leftTitle = `N Duty（今晚22:30開工 · 明日${formatDateToDdMm(nextDateStr)}格）`;
-          rightTitle = `明早 A Duty（${formatDateToDdMm(nextDateStr)}）`;
           leftTargetDate = nextDateStr;
-          rightTargetDate = nextDateStr;
         }
         leftBadge = 'indigo';
         rightBadge = 'teal';
@@ -4379,7 +4382,7 @@
       }
 
       document.getElementById('next-shift-title').textContent = rightTitle;
-      document.getElementById('next-shift-tag').textContent = slot === 'A' ? 'P Duty' : (slot === 'P' ? 'N Duty' : (rightTitle.startsWith('今早') ? '今早 A' : '明早 A'));
+      document.getElementById('next-shift-tag').textContent = slot === 'A' ? 'P Duty' : (slot === 'P' ? 'N Duty' : '明早 A');
       document.getElementById('next-shift-count').textContent = rightActiveCount + '人';
 
       const rightWarnEl = document.getElementById('next-shift-warn');
@@ -4391,6 +4394,8 @@
       }
 
       document.getElementById('mid-shift-count').textContent = midActiveCount + '人';
+      // N Duty 不顯示中更卡片（A / P Duty 照常顯示）
+      document.getElementById('mid-shift-card').classList.toggle('hidden', slot === 'N');
 
       const sleepingCard = document.getElementById('sleeping-shift-card');
       const sleepingListEl = document.getElementById('sleeping-shift-list');
@@ -4496,7 +4501,15 @@
       return 5;
     }
 
+    // 11-8 調食飯只限 P 更五個更期（Pa/Pe/Ec/Ed/Pu；Pd 代 Ed 位，一併計入）
+    const MEAL_SWAP_P_CODES_118 = ['Pa', 'Pe', 'Ec', 'Ed', 'Pu', 'Pd'];
+    function is118Code(code) {
+      const c = unwrapBracketDuty(code || '').trim();
+      return c === '11-8' || c === '11/8';
+    }
+
     function getSameShiftSwapCandidates(staffName, code, dateStr) {
+      const is118 = is118Code(code);
       const targetCat = getShiftCatOrder(code);
       if (targetCat > 4) return [];
       const mondayStr = getMondayOfDate(dateStr);
@@ -4513,7 +4526,9 @@
         if (!rawCode || hasSquareBrackets(rawCode) || isLeaveOrOffCode(rawCode)) return;
         const effInfo = getEffectiveDutyWithPuSlSub(dateStr, name);
         const effCode = effInfo.code;
-        if (getShiftCatOrder(effCode) !== targetCat) return;
+        if (is118) {
+          if (!MEAL_SWAP_P_CODES_118.includes(normalizeDutyCode(effCode))) return;
+        } else if (getShiftCatOrder(effCode) !== targetCat) return;
         const mealInfo = getEffectiveMealInfo(name, effCode, dateStr);
         candidates.push({
           row: r.row || idx + 1,
@@ -4596,16 +4611,19 @@
       const candidates = getSameShiftSwapCandidates(staffName, code, dateStr);
       const myMeal = getEffectiveMealInfo(staffName, code, dateStr);
       document.getElementById('meal-swap-modal-title').textContent = `⇄ 互調食飯時間（${staffName}）`;
-      document.getElementById('meal-swap-modal-desc').textContent = `${staffName}（${code}）目前食飯：${myMeal.mealText}。請選擇同更期同事互調食飯時間：`;
+      document.getElementById('meal-swap-modal-desc').textContent = is118Code(code)
+        ? `${staffName}（${code}）目前食飯：${myMeal.mealText}。調食飯只限 P 更五個更期（Pa/Pe/Ec/Ed/Pu），請選擇同事互調食飯時間；點按同事姓名可用 WhatsApp 查詢：`
+        : `${staffName}（${code}）目前食飯：${myMeal.mealText}。請選擇同更期同事互調食飯時間：`;
 
       const listEl = document.getElementById('meal-swap-candidates-list');
       if (!candidates.length) {
-        listEl.innerHTML = `<div style="text-align:center;color:#94a3b8;padding:12px;">同更期暫無其他可互調食飯的同事</div>`;
+        listEl.innerHTML = `<div style="text-align:center;color:#94a3b8;padding:12px;">${is118Code(code) ? '當日 P 更暫無可互調食飯的同事' : '同更期暫無其他可互調食飯的同事'}</div>`;
       } else {
+        const swapWaMsg = is118Code(code) ? build118SwapWhatsAppMessage(dateStr) : '';
         listEl.innerHTML = candidates.map(c => `
           <div class="toolbar sub-box" style="padding:7px 10px;background:#f8fafc;">
             <div>
-              <strong style="color:#0f172a;">${c.row}. ${c.name}</strong>
+              <strong style="color:#0f172a;">${c.row}. ${swapWaMsg ? renderWhatsAppStaffLinkHtml(c.name, { messageText: swapWaMsg, title: `點擊開啟 ${c.name} 的 WhatsApp 並帶入：「${swapWaMsg}」` }) : c.name}</strong>
               <span class="code-badge teal duty-font" style="margin-left:4px;">${c.code}</span>
               <div style="font-size:11px;color:#b45309;font-weight:700;margin-top:2px;">食飯時間：${c.mealText}</div>
             </div>
@@ -5164,66 +5182,6 @@
       }, { passive: true });
     }
 
-    let deleteWeekArmedTimer = null;
-
-    function resetDeleteWeekButtonState() {
-      const btn = document.getElementById('btn-delete-week');
-      if (!btn) return;
-      btn.dataset.armed = 'false';
-      btn.textContent = '刪除本週';
-      btn.classList.remove('btn-rose-armed');
-      btn.classList.add('btn-rose');
-      if (deleteWeekArmedTimer) {
-        clearTimeout(deleteWeekArmedTimer);
-        deleteWeekArmedTimer = null;
-      }
-    }
-
-    function handleDeleteWeekClick() {
-      const btn = document.getElementById('btn-delete-week');
-      if (!btn) return;
-
-      const sortedMondays = Object.keys(appState.weeks).sort();
-      if (sortedMondays.length <= 1) {
-        alert('至少需保留 1 週更期資料，無法刪除最後一週。');
-        return;
-      }
-
-      if (btn.dataset.armed !== 'true') {
-        btn.dataset.armed = 'true';
-        btn.textContent = '確認刪除？';
-        btn.classList.remove('btn-rose');
-        btn.classList.add('btn-rose-armed');
-        if (deleteWeekArmedTimer) clearTimeout(deleteWeekArmedTimer);
-        deleteWeekArmedTimer = setTimeout(() => {
-          resetDeleteWeekButtonState();
-        }, 4000);
-        return;
-      }
-
-      resetDeleteWeekButtonState();
-
-      if (appState.pendingRosterChanges.length > 0) {
-        discardPendingRosterChanges(true);
-      }
-
-      const targetMon = appState.currentWeekMonday;
-      if (getDutyDataJsWeeks()[targetMon]) {
-        const st = loadPendingJsState();
-        if (!st.deletedWeeks.includes(targetMon)) st.deletedWeeks.push(targetMon);
-        st.edits = st.edits.filter(e => e.monday !== targetMon);
-        savePendingJsState(st);
-      }
-      delete appState.weeks[targetMon];
-
-      const remaining = Object.keys(appState.weeks).sort();
-      appState.currentWeekMonday = remaining[remaining.length - 1];
-
-      saveState(true);
-      renderAll();
-      updatePendingJsUI();
-    }
-
     function populateWeekSelector() {
       const sel = document.getElementById('week-selector');
       if (!sel) return;
@@ -5237,6 +5195,35 @@
       }).join('');
     }
 
+    function pickRosterTodayMonday() {
+      const mondays = Object.keys(appState.weeks).sort();
+      if (!mondays.length) return null;
+      const todayMon = getMondayOfDate(getTodayLocalStr());
+      if (appState.weeks[todayMon]) return todayMon;
+      const past = mondays.filter(m => m <= todayMon);
+      return past.length ? past[past.length - 1] : mondays[0];
+    }
+
+    function goToRosterToday() {
+      const target = pickRosterTodayMonday();
+      if (!target) { renderRosterTable(); return; }
+      if (appState.pendingRosterChanges.length > 0 && target !== appState.currentWeekMonday) {
+        const proceed = confirm(`本週尚有 ${appState.pendingRosterChanges.length} 項未儲存修改，跳去今日將放棄這些修改，是否繼續？`);
+        if (!proceed) return;
+        discardPendingRosterChanges(true);
+      }
+      if (target !== appState.currentWeekMonday) rosterHighlightedRowIdxs.clear();
+      appState.currentWeekMonday = target;
+      // 高亮今日欄（colIdx 3-9 = 星期一至日）；今日不在顯示星期內則不加
+      rosterHighlightedColIdxs.clear();
+      const todayStr = getTodayLocalStr();
+      for (let i = 0; i < 7; i++) {
+        if (addDaysToDateStr(target, i) === todayStr) rosterHighlightedColIdxs.add(i + 3);
+      }
+      renderRosterTable();
+      applyRosterHighlight();
+    }
+
     function selectWeek(mondayStr) {
       if (appState.pendingRosterChanges.length > 0 && mondayStr !== appState.currentWeekMonday) {
         const proceed = confirm(`本週尚有 ${appState.pendingRosterChanges.length} 項未儲存修改，切換星期將放棄這些修改，是否繼續？`);
@@ -5246,7 +5233,6 @@
         }
         discardPendingRosterChanges(true);
       }
-      resetDeleteWeekButtonState();
       if (mondayStr !== appState.currentWeekMonday) {
         rosterHighlightedRowIdxs.clear();
         rosterHighlightedColIdxs.clear();
@@ -5792,6 +5778,10 @@
       }
 
       const rows = expectedRoster.map((st, idx) => {
+        // 離職同事預測取消：該週星期一已在最後工作日之後，整行空白（保留輪替行）
+        if (isResignedStaffOnDate(st.name, targetMon)) {
+          return { rowNum: idx + 1, name: '', isFromDutyList: false, duties: ['', '', '', '', '', '', ''] };
+        }
         const cleanStName = normalizeStaffNameForMatch(st.name);
         const sampleRow = appState.patternSample[idx] || { days: ['', '', '', '', '', '', ''] };
         const hasDutyListData = existingByName.has(cleanStName);
@@ -6049,7 +6039,7 @@
     }
 
 
-    /* 向下快速拉動返回 watch 主頁（v2026-12-23-1509）
+    /* 向下快速拉動返回 watch 主頁（v2026-12-24-0824）
        只在頁面頂部（scrollY<=2）快速下拉（dy>=90、450ms 內、垂直主導）觸發；
        正常捲動、已捲離頂部、表格橫滑、modal 開啟或有未儲存編輯時不觸發。 */
     function pullDownHomeOk(dx, dy, dtMs, startScrollY) {
@@ -6107,6 +6097,6 @@
 
     window.addEventListener('DOMContentLoaded', initApp);
   </script>
-  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-23-1509</div>
+  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-24-0824</div>
 </body>
 </html>
