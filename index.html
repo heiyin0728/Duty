@@ -593,6 +593,13 @@
       background: #fff1f2 !important;
       box-shadow: inset 0 0 0 2.5px #dc2626 !important;
     }
+    /* DutyList：SL 黃色高亮；總計早／午更少過 4 人紅色高亮 */
+    #roster-swipe-container td.sl-duty-cell { background: #fef08a !important; }
+    #roster-swipe-container .cell-pill.st-sl { background: #fde047; color: #713f12; font-weight: 800; }
+    #roster-swipe-container tfoot td.count-low-red {
+      background: #dc2626 !important; color: #fff !important; font-weight: 900;
+      box-shadow: inset 0 0 0 1.5px #991b1b;
+    }
     th.col-today { background: #0f766e !important; color: #fff !important; }
     td.col-today { background: #ecfdf5 !important; border-left: 1.5px solid #0d9488 !important; border-right: 1.5px solid #0d9488 !important; }
     .cell-pill { display: inline-block; width: 96%; padding: 1.5px 0; border-radius: 3px; font-size: 9.5px; }
@@ -5465,6 +5472,11 @@
       applySelectedDutyFromPicker(raw);
     }
 
+    function isSlDutyCode(code) {
+      const u = unwrapBracketDuty(sanitizeTwoLetterDutyCode(code || '')).toUpperCase();
+      return u === 'SL' || u.startsWith('SL/');
+    }
+
     function renderRosterTable() {
       populateWeekSelector();
       updatePendingChangesBannerUI();
@@ -5531,11 +5543,12 @@
           const effInfo = getEffectiveDutyWithPuSlSub(cellDateStr, cleanRName);
           const isPuReplaced = Boolean(effInfo.puSubFromStaff);
           const dispVal = isPuReplaced ? `${effInfo.code}替` : rawVal;
-          const badgeCls = isPuReplaced ? 'st-p-pu-sub' : getDutyBadgeClass(rawVal);
+          const isSl = isSlDutyCode(rawVal);
+          const badgeCls = isPuReplaced ? 'st-p-pu-sub' : (isSl ? 'st-sl' : getDutyBadgeClass(rawVal));
 
           return `
             <td onclick="openDutyPickerModal(${rIdx}, ${dIdx})"
-                class="col-day ${isTodayCol ? 'col-today' : ''} ${isChanged ? 'changed-duty-cell pending-dirty-cell' : ''} duty-font"
+                class="col-day ${isTodayCol ? 'col-today' : ''} ${isSl ? 'sl-duty-cell' : ''} ${isChanged ? 'changed-duty-cell pending-dirty-cell' : ''} duty-font"
                 title="${isChanged ? '已更改更期 · ' : ''}${isPuReplaced ? `Pu 接替 ${effInfo.puSubFromStaff} (${effInfo.puSubSlot}) · ` : ''}點擊更改更期或互調">
               <span class="cell-pill ${badgeCls}">${dispVal || '-'}</span>
             </td>
@@ -5546,9 +5559,9 @@
           <tr class="${isFullAlWeek ? 'al-full-week-row' : ''}">
             <td class="roster-col-idx roster-row-number" onclick="toggleRosterRowHighlight(${rIdx})" title="點按多選高亮全列，再點一次取消">${r.row || rIdx + 1}</td>
             <td class="roster-col-name">${waNameLink}</td>
-            <td class="col-edge duty-font"><span class="cell-pill ${getDutyBadgeClass(prevSunVal)}">${prevSunVal || '-'}</span></td>
+            <td class="col-edge duty-font ${isSlDutyCode(prevSunVal) ? 'sl-duty-cell' : ''}"><span class="cell-pill ${isSlDutyCode(prevSunVal) ? 'st-sl' : getDutyBadgeClass(prevSunVal)}">${prevSunVal || '-'}</span></td>
             ${dayCellsHtml}
-            <td class="col-edge duty-font"><span class="cell-pill ${getDutyBadgeClass(nextMonVal)}">${nextMonVal || '-'}</span></td>
+            <td class="col-edge duty-font ${isSlDutyCode(nextMonVal) ? 'sl-duty-cell' : ''}"><span class="cell-pill ${isSlDutyCode(nextMonVal) ? 'st-sl' : getDutyBadgeClass(nextMonVal)}">${nextMonVal || '-'}</span></td>
           </tr>
         `;
       }).join('');
@@ -5573,24 +5586,24 @@
           <tr class="a-count-row">
             <td class="roster-col-idx">A</td>
             <td class="roster-col-name">早更人數</td>
-            <td class="col-edge">${prevSunCount ? `${prevSunCount.aCount}人` : '-'}</td>
+            <td class="col-edge ${prevSunCount && prevSunCount.aCount < 4 ? 'count-low-red' : ''}">${prevSunCount ? `${prevSunCount.aCount}人` : '-'}</td>
             ${dayStats.map((st, idx) => {
               const dStr = addDaysToDateStr(weekObj.monday, idx);
               const isTodayCol = (dStr === todayStr);
-              return `<td class="${isTodayCol ? 'col-today' : ''}" style="${st.aCount < 2 ? 'color:#be123c;background:#ffe4e6;' : ''}">${st.aCount}人</td>`;
+              return `<td class="${isTodayCol ? 'col-today' : ''} ${st.aCount < 4 ? 'count-low-red' : ''}">${st.aCount}人</td>`;
             }).join('')}
-            <td class="col-edge">${nextMonCount ? `${nextMonCount.aCount}人` : '-'}</td>
+            <td class="col-edge ${nextMonCount && nextMonCount.aCount < 4 ? 'count-low-red' : ''}">${nextMonCount ? `${nextMonCount.aCount}人` : '-'}</td>
           </tr>
           <tr class="p-count-row">
             <td class="roster-col-idx">P</td>
             <td class="roster-col-name">午更人數</td>
-            <td class="col-edge">${prevSunCount ? `${prevSunCount.pCount}人` : '-'}</td>
+            <td class="col-edge ${prevSunCount && prevSunCount.pCount < 4 ? 'count-low-red' : ''}">${prevSunCount ? `${prevSunCount.pCount}人` : '-'}</td>
             ${dayStats.map((st, idx) => {
               const dStr = addDaysToDateStr(weekObj.monday, idx);
               const isTodayCol = (dStr === todayStr);
-              return `<td class="${isTodayCol ? 'col-today' : ''}" style="${st.pCount < 2 ? 'color:#be123c;background:#ffe4e6;' : ''}">${st.pCount}人</td>`;
+              return `<td class="${isTodayCol ? 'col-today' : ''} ${st.pCount < 4 ? 'count-low-red' : ''}">${st.pCount}人</td>`;
             }).join('')}
-            <td class="col-edge">${nextMonCount ? `${nextMonCount.pCount}人` : '-'}</td>
+            <td class="col-edge ${nextMonCount && nextMonCount.pCount < 4 ? 'count-low-red' : ''}">${nextMonCount ? `${nextMonCount.pCount}人` : '-'}</td>
           </tr>
           <tr class="mid-count-row">
             <td class="roster-col-idx">中</td>
@@ -6039,7 +6052,7 @@
     }
 
 
-    /* 向下快速拉動返回 watch 主頁（v2026-12-24-0824）
+    /* 向下快速拉動返回 watch 主頁（v2026-12-25-1331）
        只在頁面頂部（scrollY<=2）快速下拉（dy>=90、450ms 內、垂直主導）觸發；
        正常捲動、已捲離頂部、表格橫滑、modal 開啟或有未儲存編輯時不觸發。 */
     function pullDownHomeOk(dx, dy, dtMs, startScrollY) {
@@ -6097,6 +6110,6 @@
 
     window.addEventListener('DOMContentLoaded', initApp);
   </script>
-  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-24-0824</div>
+  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-25-1331</div>
 </body>
 </html>
