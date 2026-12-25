@@ -546,7 +546,9 @@
       .roster-col-idx { width: 24px; font-size: 10px; }
       .roster-col-name { width: 64px; }
     }
-    .col-edge { background: #fffbeb !important; }
+    /* DutyList 前星期日／後星期一邊欄：淺藍底，與一至日白底分開 */
+    #roster-swipe-container .col-edge { background: #dbeafe !important; color: #334155; }
+    #roster-swipe-container th.col-edge { background: #bfdbfe !important; color: #1e3a5f; }
     .col-day { cursor: pointer; }
     .col-day:hover { background: #f0fdfa; }
     /* DutyList 專用：點按日期／數字多選高亮全欄／全列（只限 DutyList 表格） */
@@ -593,15 +595,13 @@
       background: #fff1f2 !important;
       box-shadow: inset 0 0 0 2.5px #dc2626 !important;
     }
-    /* DutyList：SL 黃色高亮；總計早／午更少過 4 人紅色高亮 */
-    #roster-swipe-container td.sl-duty-cell { background: #fef08a !important; }
-    #roster-swipe-container .cell-pill.st-sl { background: #fde047; color: #713f12; font-weight: 800; }
+    /* DutyList：SL 淺黑色（灰色）高亮；總計早／午更少過 4 人紅色高亮 */
+    #roster-swipe-container td.sl-duty-cell { background: #d6d9de !important; }
+    #roster-swipe-container .cell-pill.st-sl { background: #9aa3ad; color: #111827; font-weight: 800; }
     #roster-swipe-container tfoot td.count-low-red {
       background: #dc2626 !important; color: #fff !important; font-weight: 900;
       box-shadow: inset 0 0 0 1.5px #991b1b;
     }
-    th.col-today { background: #0f766e !important; color: #fff !important; }
-    td.col-today { background: #ecfdf5 !important; border-left: 1.5px solid #0d9488 !important; border-right: 1.5px solid #0d9488 !important; }
     .cell-pill { display: inline-block; width: 96%; padding: 1.5px 0; border-radius: 3px; font-size: 9.5px; }
     @media (min-width: 640px) {
       .cell-pill { font-size: 11px; padding: 2px 0; }
@@ -1242,7 +1242,7 @@
             <div>
               <div class="toolbar" style="margin-bottom:4px;">
                 <label style="font-weight:700;color:#115e59;">選擇同事姓名（按姓氏筆畫排序 · 3×7）</label>
-                <span id="predict-selected-row-pill" style="font-size:10px;background:#ccfbf1;color:#115e59;padding:1px 6px;border-radius:4px;font-weight:800;">基準第 4 行</span>
+                <span id="predict-selected-row-pill" style="font-size:10px;background:#ccfbf1;color:#115e59;padding:1px 6px;border-radius:4px;font-weight:800;">未選擇同事</span>
               </div>
               <div id="predict-staff-cards-grid" class="staff-grid-3x7"></div>
               <div id="locked-current-week-label" style="font-size:11px;color:#0f766e;font-weight:600;margin-top:6px;"></div>
@@ -2412,8 +2412,8 @@
       predictCalYear: 2026,
       predictCalMonth: 11,
       predictTargetDate: '2026-12-17',
-      predictSelectedStaffName: '陳曦彥',
-      predictSelectedBaseRow: 4,
+      predictSelectedStaffName: '',
+      predictSelectedBaseRow: 0,
       predictPanelCollapsed: false,
       pendingRosterChanges: []
     };
@@ -5221,12 +5221,8 @@
       }
       if (target !== appState.currentWeekMonday) rosterHighlightedRowIdxs.clear();
       appState.currentWeekMonday = target;
-      // 高亮今日欄（colIdx 3-9 = 星期一至日）；今日不在顯示星期內則不加
+      // 只跳去今日所在星期，預設不選擇／不高亮當日欄（用戶可自行點日期高亮）
       rosterHighlightedColIdxs.clear();
-      const todayStr = getTodayLocalStr();
-      for (let i = 0; i < 7; i++) {
-        if (addDaysToDateStr(target, i) === todayStr) rosterHighlightedColIdxs.add(i + 3);
-      }
       renderRosterTable();
       applyRosterHighlight();
     }
@@ -5484,15 +5480,12 @@
       if (!weekObj) return;
       const tbody = document.getElementById('roster-table-body');
       const tfoot = document.getElementById('roster-table-foot');
-      const todayStr = getTodayLocalStr();
 
       const wNames = ['一', '二', '三', '四', '五', '六', '日'];
       for (let i = 0; i < 7; i++) {
         const dStr = addDaysToDateStr(weekObj.monday, i);
         const thEl = document.getElementById(`th-day-${i}`);
         if (thEl) {
-          const isTodayCol = (dStr === todayStr);
-          thEl.classList.toggle('col-today', isTodayCol);
           thEl.innerHTML = `${wNames[i]}<br><span style="font-size:9px;font-weight:700;">${formatDateToDdMm(dStr)}</span>`;
         }
       }
@@ -5536,7 +5529,6 @@
 
         const dayCellsHtml = r.duties.map((d, dIdx) => {
           const cellDateStr = addDaysToDateStr(weekObj.monday, dIdx);
-          const isTodayCol = (cellDateStr === todayStr);
           const isChanged = isRosterCellChanged(weekObj.monday, rIdx, dIdx);
 
           const rawVal = sanitizeTwoLetterDutyCode(d);
@@ -5548,7 +5540,7 @@
 
           return `
             <td onclick="openDutyPickerModal(${rIdx}, ${dIdx})"
-                class="col-day ${isTodayCol ? 'col-today' : ''} ${isSl ? 'sl-duty-cell' : ''} ${isChanged ? 'changed-duty-cell pending-dirty-cell' : ''} duty-font"
+                class="col-day ${isSl ? 'sl-duty-cell' : ''} ${isChanged ? 'changed-duty-cell pending-dirty-cell' : ''} duty-font"
                 title="${isChanged ? '已更改更期 · ' : ''}${isPuReplaced ? `Pu 接替 ${effInfo.puSubFromStaff} (${effInfo.puSubSlot}) · ` : ''}點擊更改更期或互調">
               <span class="cell-pill ${badgeCls}">${dispVal || '-'}</span>
             </td>
@@ -5588,9 +5580,7 @@
             <td class="roster-col-name">早更人數</td>
             <td class="col-edge ${prevSunCount && prevSunCount.aCount < 4 ? 'count-low-red' : ''}">${prevSunCount ? `${prevSunCount.aCount}人` : '-'}</td>
             ${dayStats.map((st, idx) => {
-              const dStr = addDaysToDateStr(weekObj.monday, idx);
-              const isTodayCol = (dStr === todayStr);
-              return `<td class="${isTodayCol ? 'col-today' : ''} ${st.aCount < 4 ? 'count-low-red' : ''}">${st.aCount}人</td>`;
+              return `<td class="${st.aCount < 4 ? 'count-low-red' : ''}">${st.aCount}人</td>`;
             }).join('')}
             <td class="col-edge ${nextMonCount && nextMonCount.aCount < 4 ? 'count-low-red' : ''}">${nextMonCount ? `${nextMonCount.aCount}人` : '-'}</td>
           </tr>
@@ -5599,9 +5589,7 @@
             <td class="roster-col-name">午更人數</td>
             <td class="col-edge ${prevSunCount && prevSunCount.pCount < 4 ? 'count-low-red' : ''}">${prevSunCount ? `${prevSunCount.pCount}人` : '-'}</td>
             ${dayStats.map((st, idx) => {
-              const dStr = addDaysToDateStr(weekObj.monday, idx);
-              const isTodayCol = (dStr === todayStr);
-              return `<td class="${isTodayCol ? 'col-today' : ''} ${st.pCount < 4 ? 'count-low-red' : ''}">${st.pCount}人</td>`;
+              return `<td class="${st.pCount < 4 ? 'count-low-red' : ''}">${st.pCount}人</td>`;
             }).join('')}
             <td class="col-edge ${nextMonCount && nextMonCount.pCount < 4 ? 'count-low-red' : ''}">${nextMonCount ? `${nextMonCount.pCount}人` : '-'}</td>
           </tr>
@@ -5610,9 +5598,7 @@
             <td class="roster-col-name">中更人數</td>
             <td class="col-edge">${prevSunCount ? `${prevSunCount.midCount}人` : '-'}</td>
             ${dayStats.map((st, idx) => {
-              const dStr = addDaysToDateStr(weekObj.monday, idx);
-              const isTodayCol = (dStr === todayStr);
-              return `<td class="${isTodayCol ? 'col-today' : ''}">${st.midCount}人</td>`;
+              return `<td>${st.midCount}人</td>`;
             }).join('')}
             <td class="col-edge">${nextMonCount ? `${nextMonCount.midCount}人` : '-'}</td>
           </tr>
@@ -5621,9 +5607,7 @@
             <td class="roster-col-name">夜更人數</td>
             <td class="col-edge">${prevSunCount ? `${prevSunCount.nCount}人` : '-'}</td>
             ${dayStats.map((st, idx) => {
-              const dStr = addDaysToDateStr(weekObj.monday, idx);
-              const isTodayCol = (dStr === todayStr);
-              return `<td class="${isTodayCol ? 'col-today' : ''}" style="${st.nCount < 2 ? 'color:#be123c;background:#ffe4e6;' : ''}">${st.nCount}人</td>`;
+              return `<td style="${st.nCount < 2 ? 'color:#be123c;background:#ffe4e6;' : ''}">${st.nCount}人</td>`;
             }).join('')}
             <td class="col-edge">${nextMonCount ? `${nextMonCount.nCount}人` : '-'}</td>
           </tr>
@@ -5666,7 +5650,9 @@
 
       const rowPill = document.getElementById('predict-selected-row-pill');
       if (rowPill) {
-        rowPill.textContent = `${appState.predictSelectedStaffName} · 基準第 ${appState.predictSelectedBaseRow} 行`;
+        rowPill.textContent = appState.predictSelectedStaffName
+          ? `${appState.predictSelectedStaffName} · 基準第 ${appState.predictSelectedBaseRow} 行`
+          : '未選擇同事';
       }
     }
 
@@ -5697,7 +5683,7 @@
     function updatePredictCollapsedSummary() {
       const summaryEl = document.getElementById('predict-collapsed-summary');
       if (!summaryEl) return;
-      const staffName = appState.predictSelectedStaffName || '陳曦彥';
+      const staffName = appState.predictSelectedStaffName || '未選擇同事';
       const targetDateStr = appState.predictTargetDate || getTodayLocalStr();
       const d = parseLocalDate(targetDateStr);
       const wDays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
@@ -5705,10 +5691,9 @@
     }
 
     function initPredictControls() {
-      const baseWeek = appState.weeks[ANCHOR_BASE_MONDAY];
-      const defaultIdx = baseWeek ? baseWeek.rows.findIndex(r => r.name === '陳曦彥') : -1;
-      appState.predictSelectedStaffName = '陳曦彥';
-      appState.predictSelectedBaseRow = defaultIdx >= 0 ? (defaultIdx + 1) : 4;
+      // 預設不選擇任何同事，由用戶自行點選姓名
+      appState.predictSelectedStaffName = '';
+      appState.predictSelectedBaseRow = 0;
       renderPredictStaffCardsGrid();
       renderPredictCalendar();
     }
@@ -5804,6 +5789,8 @@
           ? ['', '', '', '', '', '', '']
           : Array.from({ length: 7 }, (_, dIdx) => {
           const dtStr = addDaysToDateStr(targetMon, dIdx);
+          // 離職日之後一律不預測（包括跨越離職日嗰星期入面之後嘅日子）
+          if (isResignedStaffOnDate(cleanStName, dtStr)) return '';
           if (hasDutyListData) {
             const eff = getEffectiveDutyWithPuSlSub(dtStr, cleanStName);
             if (eff.code) return eff.code;
@@ -5830,6 +5817,9 @@
     }
 
     function getSingleDayPredictionForStaff(staffName, targetDateStr) {
+      if (!staffName || isResignedStaffOnDate(staffName, targetDateStr)) {
+        return { rowNum: 0, dutyCode: '-', isFromDutyList: false };
+      }
       const targetMon = getMondayOfDate(targetDateStr);
       const d = parseLocalDate(targetDateStr);
       const dayIdx = (d.getDay() + 6) % 7;
@@ -5895,7 +5885,7 @@
 
     function runRowCyclePrediction(autoCollapsePanel = false) {
       const targetDateStr = appState.predictTargetDate || getTodayLocalStr();
-      const targetStaffName = appState.predictSelectedStaffName || '陳曦彥';
+      const targetStaffName = appState.predictSelectedStaffName || '';
 
       document.getElementById('locked-current-week-label').textContent =
         `基準更期週期：${ANCHOR_BASE_MONDAY}（第 1 行黃詩琪 … 第 15 行謝小曼 → 第 16 行侯嘉敏 … 第 21 行黃雅倩）`;
@@ -5905,29 +5895,33 @@
       const targetDayIdx = (targetDateObj.getDay() + 6) % 7;
 
       const weekTable = getPredictedWeek21Table(targetMon);
-      const targetRowObj = weekTable.rows.find(r => r.name === targetStaffName) || weekTable.rows[0];
-      const rotatedRowNum = targetRowObj ? targetRowObj.rowNum : 1;
+      const targetRowObj = targetStaffName
+        ? (weekTable.rows.find(r => r.name === targetStaffName) || null)
+        : null;
+      const rotatedRowNum = targetRowObj ? targetRowObj.rowNum : 0;
       const predictedDutyCode = targetRowObj ? (targetRowObj.duties[targetDayIdx] || '-') : '-';
       const isFromDutyList = Boolean(targetRowObj && targetRowObj.isFromDutyList);
 
-      document.getElementById('reserve-row-notice').classList.toggle('hidden', rotatedRowNum < 18);
+      document.getElementById('reserve-row-notice').classList.toggle('hidden', !targetRowObj || rotatedRowNum < 18);
 
       const wDays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
       const wShort = ['日', '一', '二', '三', '四', '五', '六'];
       const holName = HK_STATUTORY_HOLIDAYS[targetDateStr];
 
-      const sourceBadgeText = isFromDutyList
+      const sourceBadgeText = !targetStaffName
+        ? `<span style="background:#64748b;color:#fff;padding:1px 6px;border-radius:4px;font-size:10px;">請先選擇同事姓名</span>`
+        : isFromDutyList
         ? `<span style="background:#059669;color:#fff;padding:1px 6px;border-radius:4px;font-size:10px;">來源：DutyList 實際更期</span>`
         : `<span style="background:#0284c7;color:#fff;padding:1px 6px;border-radius:4px;font-size:10px;">來源：21行循環規律＋大假表</span>`;
 
       document.getElementById('predict-single-result').innerHTML = `
         <div>
           <div style="font-size:11px;color:#5eead4;font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <span>目標週期：${targetMon} 週 · 輪轉至第 ${rotatedRowNum} 行</span>
+            <span>目標週期：${targetMon} 週${targetRowObj ? ` · 輪轉至第 ${rotatedRowNum} 行` : ''}</span>
             ${sourceBadgeText}
           </div>
           <div style="font-size:14px;font-weight:700;margin-top:3px;">
-            ${targetStaffName} ｜ ${targetDateStr}（${wDays[targetDateObj.getDay()]}）
+            ${targetStaffName || '未選擇同事'} ｜ ${targetDateStr}（${wDays[targetDateObj.getDay()]}）
             ${holName ? `<span style="background:#f43f5e;font-size:10px;padding:1px 5px;border-radius:4px;margin-left:4px;">${holName}</span>` : ''}
           </div>
         </div>
@@ -5965,12 +5959,12 @@
       const tbody = document.getElementById('predict-21rows-tbody');
       if (tbody) {
         tbody.innerHTML = weekTable.rows.map(r => {
-          const isTargetRow = (r.name === targetStaffName);
+          const isTargetRow = Boolean(targetStaffName) && (r.name === targetStaffName);
           const isFullAlWeek = isRowFullWeekAnnualLeave(r.duties);
           const prevSunObj = r.name ? prevSunTable.rows.find(x => x.name === r.name) : null;
-          const prevSunCode = prevSunObj ? prevSunObj.duties[6] : '-';
+          const prevSunCode = (prevSunObj && !isResignedStaffOnDate(r.name, prevSunDateStr)) ? prevSunObj.duties[6] : '-';
           const nextMonObj = r.name ? nextMonTable.rows.find(x => x.name === r.name) : null;
-          const nextMonCode = nextMonObj ? nextMonObj.duties[0] : '-';
+          const nextMonCode = (nextMonObj && !isResignedStaffOnDate(r.name, nextMonDateStr)) ? nextMonObj.duties[0] : '-';
 
           const dayCellsHtml = r.duties.map((dCode, dIdx) => {
             const dtStr = addDaysToDateStr(targetMon, dIdx);
@@ -6013,7 +6007,7 @@
 
       const twoWeeksTitle = document.getElementById('predict-two-weeks-title');
       if (twoWeeksTitle) {
-        twoWeeksTitle.textContent = `${targetStaffName} · 兩星期更期月曆（${targetMon} 至 ${addDaysToDateStr(targetMon, 13)}）`;
+        twoWeeksTitle.textContent = `${targetStaffName ? targetStaffName + ' · ' : ''}兩星期更期月曆（${targetMon} 至 ${addDaysToDateStr(targetMon, 13)}）`;
       }
 
       let twoWeeksHtml = '';
@@ -6052,7 +6046,7 @@
     }
 
 
-    /* 向下快速拉動返回 watch 主頁（v2026-12-25-1331）
+    /* 向下快速拉動返回 watch 主頁（v2026-12-25-1416）
        只在頁面頂部（scrollY<=2）快速下拉（dy>=90、450ms 內、垂直主導）觸發；
        正常捲動、已捲離頂部、表格橫滑、modal 開啟或有未儲存編輯時不觸發。 */
     function pullDownHomeOk(dx, dy, dtMs, startScrollY) {
@@ -6110,6 +6104,6 @@
 
     window.addEventListener('DOMContentLoaded', initApp);
   </script>
-  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-25-1331</div>
+  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-25-1416</div>
 </body>
 </html>
