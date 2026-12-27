@@ -218,6 +218,16 @@
     .panel-head {
       padding: 6px 10px; color: #fff; display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 700;
     }
+    /* A／P／N／Sleeping／中更標題置中，人數保留右上角 */
+    .panel-head.shift-panel-head {
+      display: grid; grid-template-columns: 1fr auto 1fr;
+    }
+    .panel-head.shift-panel-head > div {
+      grid-column: 2; text-align: center;
+    }
+    .panel-head.shift-panel-head > .pill-count {
+      grid-column: 3; justify-self: end;
+    }
     .bg-teal { background: #0f766e; }
     .bg-slate { background: #334155; }
     .bg-cyan { background: #0e7490; }
@@ -239,6 +249,17 @@
     @media (min-width: 640px) { .mid-grid { grid-template-columns: repeat(4, 1fr); } }
 
     /* 大夫 / 姑娘 Duty 卡片樣式 */
+    .med-duty-warning {
+      margin: 6px 6px 0;
+      padding: 4px 8px;
+      background: #fef3c7;
+      border: 1px solid #f59e0b;
+      border-radius: 6px;
+      color: #92400e;
+      font-size: 12px;
+      font-weight: 800;
+      text-align: center;
+    }
     .med-grid { padding: 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .med-col-box {
       background: #faf5ff;
@@ -1135,9 +1156,9 @@
 
       <!-- Sleeping 卡片（僅在 A Duty 時顯示，展示當日格仔寫 N 即昨夜開工、今朝 07:18 放工人員） -->
       <div id="sleeping-shift-card" class="card hidden">
-        <div class="panel-head bg-indigo">
-          <div>Sleeping<span id="sleeping-shift-count" class="pill-count">0人</span></div>
-          <span class="tag-mini">昨夜開工·今朝放工</span>
+        <div class="panel-head bg-indigo shift-panel-head">
+          <div>Sleeping</div>
+          <span id="sleeping-shift-count" class="pill-count">0人</span>
         </div>
         <div id="sleeping-shift-list" class="mid-grid"></div>
       </div>
@@ -1146,26 +1167,18 @@
       <div id="onduty-shift-cards-grid" class="grid-2">
         <!-- 左欄：當前更期卡片 -->
         <div class="card">
-          <div class="panel-head bg-teal">
-            <div style="display:flex;align-items:center;flex-wrap:wrap;">
-              <span id="current-shift-title">A Duty</span>
-              <span id="current-shift-count" class="pill-count">0人</span>
-              <span id="current-shift-warn" class="pill-warn hidden"></span>
-            </div>
-            <span id="current-shift-tag" class="tag-mini">A Duty</span>
+          <div class="panel-head bg-teal shift-panel-head">
+            <div><span id="current-shift-title">A</span></div>
+            <span id="current-shift-count" class="pill-count">0人</span>
           </div>
           <div id="current-shift-list" class="chip-list"></div>
         </div>
 
         <!-- 右欄：下一更期卡片 -->
         <div class="card" id="next-shift-card">
-          <div class="panel-head bg-slate">
-            <div style="display:flex;align-items:center;flex-wrap:wrap;">
-              <span id="next-shift-title">P Duty</span>
-              <span id="next-shift-count" class="pill-count">0人</span>
-              <span id="next-shift-warn" class="pill-warn hidden"></span>
-            </div>
-            <span id="next-shift-tag" class="tag-mini">P Duty</span>
+          <div class="panel-head bg-slate shift-panel-head">
+            <div><span id="next-shift-title">P</span></div>
+            <span id="next-shift-count" class="pill-count">0人</span>
           </div>
           <div id="next-shift-list" class="chip-list"></div>
         </div>
@@ -1173,9 +1186,9 @@
 
       <!-- 中更卡片 -->
       <div id="mid-shift-card" class="card">
-        <div class="panel-head bg-cyan">
-          <div>中更（11-8 / 9-6）<span id="mid-shift-count" class="pill-count">0人</span></div>
-          <span class="tag-mini">中更</span>
+        <div class="panel-head bg-cyan shift-panel-head">
+          <div>中更</div>
+          <span id="mid-shift-count" class="pill-count">0人</span>
         </div>
         <div id="mid-shift-list" class="mid-grid"></div>
       </div>
@@ -1187,15 +1200,16 @@
             <span id="med-duty-card-title">🩺 大夫 / 姑娘 Duty</span>
             <span id="med-duty-total-count" class="pill-count">0人</span>
           </div>
-          <button type="button" onclick="openMedDutyModal()" class="btn-sm" style="background:#f3e8ff;color:#6b21a8;border-color:#d8b4fe;padding:2px 8px;font-size:11px;">
-            ✏️ 編輯名單
+          <button type="button" onclick="openMedDutySearchModal()" class="btn-sm" style="background:#f3e8ff;color:#6b21a8;border-color:#d8b4fe;padding:2px 8px;font-size:11px;">
+            🔍 搜尋
           </button>
         </div>
+        <div class="med-duty-warning" role="note">⚠ 只供參考</div>
         <div class="med-grid">
           <!-- 大夫欄 -->
           <div class="med-col-box">
             <div class="med-col-header">
-              <span>🩺 大夫 (Doctor)</span>
+              <span>🩺 大夫</span>
               <span id="med-doc-count" style="font-size:10.5px;">0人</span>
             </div>
             <div id="med-doc-list" style="display:flex;flex-direction:column;gap:4px;"></div>
@@ -1203,7 +1217,7 @@
           <!-- 姑娘欄 -->
           <div class="med-col-box nurse-box">
             <div class="med-col-header">
-              <span>👩‍⚕️ 姑娘 (Nurse)</span>
+              <span>👩‍⚕️ 姑娘</span>
               <span id="med-nurse-count" style="font-size:10.5px;">0人</span>
             </div>
             <div id="med-nurse-list" style="display:flex;flex-direction:column;gap:4px;"></div>
@@ -1410,40 +1424,20 @@
     </section>
   </main>
 
-  <!-- ==================== 彈窗：編輯大夫 / 姑娘 Duty 名單 ==================== -->
+  <!-- ==================== 彈窗：搜尋大夫 / 姑娘更期 ==================== -->
   <div id="med-duty-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeMedDutyModal()">
     <div class="modal-box" style="max-width:460px;" onclick="event.stopPropagation()">
       <div class="modal-head" style="background:#5b21b6;">
-        <span id="med-duty-modal-title">🩺 編輯大夫 / 姑娘 Duty</span>
+        <span id="med-duty-modal-title">🔍 搜尋大夫 / 姑娘更期</span>
         <button onclick="closeMedDutyModal()" style="background:none;color:#fff;font-size:20px;">&times;</button>
       </div>
       <div class="modal-body" style="gap:10px;">
         <div id="med-duty-modal-subtitle" style="font-size:11.5px;font-weight:700;color:#5b21b6;background:#f5f3ff;border:1px solid #ddd6fe;padding:6px 8px;border-radius:6px;"></div>
-
-        <!-- 大夫編輯區 -->
-        <div style="background:#faf5ff;border:1px solid #e9d5ff;border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px;">
-          <strong style="font-size:12px;color:#6b21a8;">🩺 大夫 (Doctor) 當值名單</strong>
-          <div id="med-doc-edit-list" style="display:flex;flex-direction:column;gap:4px;"></div>
-          <div class="flex-row">
-            <input type="text" id="med-doc-name-input" placeholder="大夫姓名（如：Dr. Chan）" class="input-box" style="flex:1;" />
-            <input type="text" id="med-doc-post-input" placeholder="崗位/更期（如：R房 / A）" class="input-box" style="width:120px;" />
-            <button type="button" onclick="addMedDutyItem('doctors')" class="btn-sm" style="background:#6b21a8;color:#fff;border-color:#6b21a8;">+ 新增</button>
-          </div>
-        </div>
-
-        <!-- 姑娘編輯區 -->
-        <div style="background:#fdf2f8;border:1px solid #fbcfe8;border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px;">
-          <strong style="font-size:12px;color:#9d174d;">👩‍⚕️ 姑娘 (Nurse) 當值名單</strong>
-          <div id="med-nurse-edit-list" style="display:flex;flex-direction:column;gap:4px;"></div>
-          <div class="flex-row">
-            <input type="text" id="med-nurse-name-input" placeholder="姑娘姓名（如：Miss Wong）" class="input-box" style="flex:1;" />
-            <input type="text" id="med-nurse-post-input" placeholder="崗位/更期（如：Triage / A）" class="input-box" style="width:120px;" />
-            <button type="button" onclick="addMedDutyItem('nurses')" class="btn-sm" style="background:#9d174d;color:#fff;border-color:#9d174d;">+ 新增</button>
-          </div>
-        </div>
+        <input type="search" id="med-duty-search-input" placeholder="輸入姓名（英文或中文，可只輸入部分）" class="input-box" style="width:100%;font-size:16px;" oninput="renderMedDutySearchResults()" />
+        <div id="med-duty-search-results" style="display:flex;flex-direction:column;gap:8px;"></div>
       </div>
       <div class="modal-foot">
-        <button type="button" onclick="closeMedDutyModal()" class="btn-sm btn-teal">完成</button>
+        <button type="button" onclick="closeMedDutyModal()" class="btn-sm btn-teal">關閉</button>
       </div>
     </div>
   </div>
@@ -2636,8 +2630,7 @@
 
       const liveBadge = document.getElementById('live-today-clock-badge');
       if (liveBadge) {
-        const overnightNote = (autoSlot === 'N' && mins < 438) ? ` · ${formatDateToDdMm(todayStr)}格N(昨夜23:03起)` : (autoSlot === 'N' ? ` · 明日${formatDateToDdMm(addDaysToDateStr(todayStr, 1))}格N` : '');
-        liveBadge.textContent = `現時：${hh}:${mm}:${ss}（${autoSlot} Duty${overnightNote}）`;
+        liveBadge.textContent = `現時：${hh}:${mm}:${ss}`;
       }
 
       if (forceAutoSlot || !appState.manualSlotOverride) {
@@ -4598,14 +4591,14 @@
           : rosterDoctors === null
           ? `<div style="text-align:center;color:#94a3b8;font-size:11px;padding:8px 4px;">大夫更表只有2026-11-17至2026-11-30及2026-12-17至2026-12-31，此日期／更別未有大夫資料</div>`
           : rosterDoctors.map((item, idx) => `
-              <div class="med-person-item" style="cursor:default;" title="大夫更表（doctor-data.js）">
-                <strong style="color:#4c1d95;">${item.name}</strong>
+              <div class="med-person-item" data-med-name="${medSearchEscapeHtml(item.name)}" onclick="openMedDutySearchForName(this.dataset.medName)" title="點按查看之後7日更期">
+                <strong style="color:#4c1d95;">${medSearchEscapeHtml(item.name)}</strong>
                 <span class="med-post-badge">${item.post}</span>
               </div>
             `).join('');
         const manualDocHtml = doctors.map((item, idx) => `
-              <div class="med-person-item" onclick="openMedDutyModal()" title="點擊編輯大夫名單">
-                <strong style="color:#4c1d95;">${doctorDisplayName(item.name)}</strong>
+              <div class="med-person-item" data-med-name="${medSearchEscapeHtml(doctorDisplayName(item.name))}" onclick="openMedDutySearchForName(this.dataset.medName)" title="點按查看之後7日更期">
+                <strong style="color:#4c1d95;">${medSearchEscapeHtml(doctorDisplayName(item.name))}</strong>
                 ${item.post ? `<span class="med-post-badge">${item.post}</span>` : ''}
               </div>
             `).join('');
@@ -4619,16 +4612,16 @@
           ? `<div style="text-align:center;color:#94a3b8;font-size:11px;padding:8px 4px;">護士更表只有 ${NURSE_ROSTER_WEEK_START} 至 ${NURSE_ROSTER_WEEK_END}，此日期／更別未有護士資料</div>`
           : (rosterNurses.length
             ? rosterNurses.map((item, idx) => `
-              <div class="med-person-item" style="cursor:default;" title="護士更表（nurse-data.js）">
-                <strong style="color:#831843;">${item.name}</strong>
+              <div class="med-person-item" data-med-name="${medSearchEscapeHtml(item.name)}" onclick="openMedDutySearchForName(this.dataset.medName)" title="點按查看之後7日更期">
+                <strong style="color:#831843;">${medSearchEscapeHtml(item.name)}</strong>
                 <span class="med-post-badge">${item.post}</span>
               </div>
             `).join('')
             : `<div style="text-align:center;color:#94a3b8;font-size:11px;padding:8px 4px;">此更別未有護士</div>`);
         const manualHtml = nurses.length
           ? nurses.map((item, idx) => `
-              <div class="med-person-item" onclick="openMedDutyModal()" title="點擊編輯姑娘名單">
-                <strong style="color:#831843;">${item.name}</strong>
+              <div class="med-person-item" data-med-name="${medSearchEscapeHtml(item.name)}" onclick="openMedDutySearchForName(this.dataset.medName)" title="點按查看之後7日更期">
+                <strong style="color:#831843;">${medSearchEscapeHtml(item.name)}</strong>
                 ${item.post ? `<span class="med-post-badge">${item.post}</span>` : ''}
               </div>
             `).join('')
@@ -4637,77 +4630,125 @@
       }
     }
 
-    function openMedDutyModal() {
-      const dateStr = document.getElementById('today-date-picker').value || getEffectiveOnDutyDateStr(new Date());
-      const slot = appState.selectedSlot;
-      document.getElementById('med-duty-modal-subtitle').textContent = `日期：${dateStr} · 時段：${slot} Duty（資料自動儲存）`;
-      renderMedDutyModalLists(dateStr, slot);
-      document.getElementById('med-duty-modal').classList.remove('hidden');
+    function medSearchEscapeHtml(text) {
+      return String(text || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
     }
-
-    function closeMedDutyModal() {
-      document.getElementById('med-duty-modal').classList.add('hidden');
-      renderTodayView();
+    function medSearchNormalize(text) {
+      return String(text || '').toLowerCase().replace(/[\s.,'’\-]/g, '');
     }
-
-    function renderMedDutyModalLists(dateStr, slot) {
-      const data = getMedDutyDataForDateSlot(dateStr, slot);
-      const docEditEl = document.getElementById('med-doc-edit-list');
-      const nurseEditEl = document.getElementById('med-nurse-edit-list');
-
-      if (docEditEl) {
-        docEditEl.innerHTML = data.doctors.length
-          ? data.doctors.map((item, idx) => `
-              <div class="toolbar sub-box" style="padding:4px 7px;background:#fff;">
-                <span><strong>${idx + 1}. ${item.name}</strong> ${item.post ? `<span class="med-post-badge">${item.post}</span>` : ''}</span>
-                <button type="button" onclick="removeMedDutyItem('doctors', ${idx})" class="btn-sm btn-rose" style="padding:1px 6px;font-size:10px;">刪除</button>
-              </div>
-            `).join('')
-          : `<div style="font-size:11px;color:#94a3b8;">暫無當值大夫</div>`;
+    function doctorCellDisplay(cell) {
+      if (cell === null || cell === undefined) return null;
+      const raw = String(cell || '').trim();
+      if (!raw) return '（空白）';
+      const parts = raw.split('|');
+      let final = (parts.length > 1 ? parts[parts.length - 1] : parts[0]).trim();
+      if (final.includes('→')) final = final.split('→').pop().trim();
+      const original = (parts[0] || '').trim();
+      return (parts.length > 1 && original && original !== final) ? `${final}（原：${original}）` : final;
+    }
+    function nurseCellDisplay(cell) {
+      if (cell === null || cell === undefined) return null;
+      const raw = String(cell || '').trim();
+      if (!raw) return '（空白）';
+      const parts = raw.split('|');
+      const main = (parts[0] || '').trim();
+      const loc = (parts[1] || '').trim();
+      return loc ? `${main} ${loc}` : main;
+    }
+    function searchMedDutyPeople(query, startDateStr, exactName) {
+      const q = medSearchNormalize(query);
+      if (!q) return [];
+      const dates = Array.from({ length: 7 }, (_, i) => addDaysToDateStr(startDateStr, i));
+      const results = [];
+      const doctorData = (typeof window !== 'undefined') ? window.DOCTOR_DUTY_DATA : null;
+      if (doctorData && Array.isArray(doctorData.rows) && Array.isArray(doctorData.dates)) {
+        doctorData.rows.forEach(row => {
+          if (/^Extra Duty/.test(row[0])) return;
+          const doctorNameMatch = exactName
+            ? medSearchNormalize(doctorDisplayName(row[0])) === q
+            : (medSearchNormalize(row[0]).includes(q) || medSearchNormalize(doctorDisplayName(row[0])).includes(q));
+          if (!doctorNameMatch) return;
+          results.push({
+            role: '大夫',
+            name: doctorDisplayName(row[0]),
+            days: dates.map(dateStr => {
+              const idx = doctorData.dates.indexOf(dateStr);
+              return { dateStr, shift: idx >= 0 ? doctorCellDisplay(row[1][idx]) : null };
+            })
+          });
+        });
       }
-
-      if (nurseEditEl) {
-        nurseEditEl.innerHTML = data.nurses.length
-          ? data.nurses.map((item, idx) => `
-              <div class="toolbar sub-box" style="padding:4px 7px;background:#fff;">
-                <span><strong>${idx + 1}. ${item.name}</strong> ${item.post ? `<span class="med-post-badge">${item.post}</span>` : ''}</span>
-                <button type="button" onclick="removeMedDutyItem('nurses', ${idx})" class="btn-sm btn-rose" style="padding:1px 6px;font-size:10px;">刪除</button>
-              </div>
-            `).join('')
-          : `<div style="font-size:11px;color:#94a3b8;">暫無當值姑娘</div>`;
+      if (NURSE_ROSTER_WEEKS) {
+        // 同一姑娘跨星期合併成一人
+        const byName = new Map();
+        NURSE_WEEK_KEYS.forEach(weekKey => {
+          (NURSE_ROSTER_WEEKS[weekKey] || []).forEach(row => {
+            const name = row[1] || '';
+            if (!name || (exactName ? medSearchNormalize(name) !== q : !medSearchNormalize(name).includes(q))) return;
+            if (!byName.has(name)) byName.set(name, {});
+            (row[2] || []).forEach((cell, dayIdx) => {
+              byName.get(name)[addDaysToDateStr(weekKey, dayIdx)] = cell;
+            });
+          });
+        });
+        byName.forEach((cells, name) => {
+          results.push({
+            role: '姑娘',
+            name,
+            days: dates.map(dateStr => ({
+              dateStr,
+              shift: Object.prototype.hasOwnProperty.call(cells, dateStr) ? nurseCellDisplay(cells[dateStr]) : null
+            }))
+          });
+        });
       }
+      return results;
     }
-
-    function addMedDutyItem(roleKey) {
-      const dateStr = document.getElementById('today-date-picker').value || getEffectiveOnDutyDateStr(new Date());
-      const slot = appState.selectedSlot;
-      const nameInput = document.getElementById(roleKey === 'doctors' ? 'med-doc-name-input' : 'med-nurse-name-input');
-      const postInput = document.getElementById(roleKey === 'doctors' ? 'med-doc-post-input' : 'med-nurse-post-input');
-      const nameVal = (nameInput?.value || '').trim();
-      const postVal = (postInput?.value || '').trim();
-      if (!nameVal) {
-        alert('請先輸入姓名！');
+    function renderMedDutySearchResults(exactName) {
+      const input = document.getElementById('med-duty-search-input');
+      const box = document.getElementById('med-duty-search-results');
+      if (!input || !box) return;
+      const query = input.value.trim();
+      const startDateStr = document.getElementById('today-date-picker').value || getEffectiveOnDutyDateStr(new Date());
+      if (!query) {
+        box.innerHTML = '<div style="font-size:12px;color:#94a3b8;text-align:center;padding:8px;">輸入姓名後顯示由所選日期起7日更期</div>';
         return;
       }
-      const data = getMedDutyDataForDateSlot(dateStr, slot);
-      data[roleKey].push({ name: nameVal, post: postVal });
-      if (nameInput) nameInput.value = '';
-      if (postInput) postInput.value = '';
-      saveMedDutyData();
-      saveState(false);
-      renderMedDutyModalLists(dateStr, slot);
-      renderMedicalStaffDutyCard(dateStr, slot);
+      const results = searchMedDutyPeople(query, startDateStr, exactName);
+      if (!results.length) {
+        box.innerHTML = '<div style="font-size:12px;color:#94a3b8;text-align:center;padding:8px;">搵唔到符合姓名</div>';
+        return;
+      }
+      const wDays = ['日', '一', '二', '三', '四', '五', '六'];
+      const shown = results.slice(0, 20);
+      box.innerHTML = shown.map(person => `
+        <div style="border:1px solid #e2e8f0;border-radius:8px;padding:8px;background:#fff;">
+          <div style="font-weight:800;color:#4c1d95;margin-bottom:6px;">${medSearchEscapeHtml(person.name)} <span class="med-post-badge">${person.role}</span></div>
+          ${person.days.map(day => {
+            const d = parseLocalDate(day.dateStr);
+            return `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-top:1px solid #f1f5f9;font-size:12px;">
+              <span>${formatDateToDdMm(day.dateStr)}（${wDays[d.getDay()]}）</span>
+              <strong>${day.shift === null ? '<span style="color:#94a3b8;">未有資料</span>' : medSearchEscapeHtml(day.shift)}</strong>
+            </div>`;
+          }).join('')}
+        </div>`).join('')
+        + (results.length > shown.length ? `<div style="font-size:11px;color:#94a3b8;text-align:center;">仲有 ${results.length - shown.length} 人，請輸入多啲姓名縮窄搜尋</div>` : '');
     }
-
-    function removeMedDutyItem(roleKey, idx) {
+    function openMedDutySearchModal(prefillName, exactName) {
       const dateStr = document.getElementById('today-date-picker').value || getEffectiveOnDutyDateStr(new Date());
-      const slot = appState.selectedSlot;
-      const data = getMedDutyDataForDateSlot(dateStr, slot);
-      data[roleKey].splice(idx, 1);
-      saveMedDutyData();
-      saveState(false);
-      renderMedDutyModalLists(dateStr, slot);
-      renderMedicalStaffDutyCard(dateStr, slot);
+      document.getElementById('med-duty-modal-subtitle').textContent = `由所選日期 ${dateStr} 起7日`;
+      const input = document.getElementById('med-duty-search-input');
+      if (input && prefillName !== undefined) input.value = prefillName;
+      document.getElementById('med-duty-modal').classList.remove('hidden');
+      renderMedDutySearchResults(exactName);
+      if (input && !exactName) setTimeout(() => input.focus(), 50);
+    }
+    function openMedDutySearchForName(name) {
+      if (!name) return;
+      openMedDutySearchModal(name, true);
+    }
+    function closeMedDutyModal() {
+      document.getElementById('med-duty-modal').classList.add('hidden');
     }
 
     /* Sleeping 卡片：A Duty 顯示；當日上午 10:00 起不再顯示（其他日期預覽不受影響） */
@@ -4726,6 +4767,24 @@
       else if (slot === 'P') end.setHours(23, 3, 0, 0);
       else { end.setDate(end.getDate() + 1); end.setHours(7, 18, 0, 0); }
       return now >= end;
+    }
+    /* 下一更卡顯示時間（只限當日當前更別，之前隱藏）：
+       N 更睇 A 卡 05:00 起、A 更睇 P 卡 11:00 起、P 更睇 N 卡 21:00 起。
+       其他日期預覽照常顯示；過去回顧另行隱藏右欄。 */
+    function isNextShiftCardVisible(slot, dateStr, nowDate) {
+      const now = nowDate || new Date();
+      const todayStr = formatLocalDate(now);
+      const mins = now.getHours() * 60 + now.getMinutes();
+      if (slot === 'N') {
+        // 所選日期係 N 更開工日；A 卡係翌日，05:00 指翌日清晨
+        if (dateStr === todayStr) return false; // A 卡係翌朝，05:00 未到（到咗時所選日期已係前一日）
+        if (dateStr === addDaysToDateStr(todayStr, -1)) return mins >= 300;
+        return true;
+      }
+      if (dateStr !== todayStr) return true;
+      if (slot === 'A') return mins >= 660;
+      if (slot === 'P') return mins >= 1260;
+      return true;
     }
     function renderTodayView() {
       const dateStr = document.getElementById('today-date-picker').value || getEffectiveOnDutyDateStr(new Date());
@@ -4763,8 +4822,8 @@
       if (slot === 'A') {
         leftList = padDutyCardsWithMissingSlots(aStaff, ['Aa', 'Ac', 'Ad', 'Ae'], allTodayStaff);
         rightList = padDutyCardsWithMissingSlots(pStaff, ['Pa', 'Pe', 'Ec', 'Ed'], allTodayStaff);
-        leftTitle = 'A Duty（07:18-15:48）';
-        rightTitle = 'P Duty（15:48-23:03）';
+        leftTitle = 'A';
+        rightTitle = 'P';
         leftBadge = 'teal';
         rightBadge = 'indigo';
         leftTargetDate = dateStr;
@@ -4772,8 +4831,8 @@
       } else if (slot === 'P') {
         leftList = padDutyCardsWithMissingSlots(pStaff, ['Pa', 'Pe', 'Ec', 'Ed'], allTodayStaff);
         rightList = nextDayCellNStaff;
-        leftTitle = 'P Duty（15:48-23:03）';
-        rightTitle = `N Duty（23:03-07:18 · 今晚開工 · 明日${formatDateToDdMm(nextDateStr)}格）`;
+        leftTitle = 'P';
+        rightTitle = 'N';
         leftBadge = 'indigo';
         rightBadge = 'indigo';
         leftTargetDate = dateStr;
@@ -4786,18 +4845,16 @@
         // N Duty 右卡一律「明早 A Duty」：抽所選日期下一日的 A 更姓名
         // （凌晨正在當值的夜更亦然，例如 24/12 凌晨顯示 25/12 明早 A）
         rightList = padDutyCardsWithMissingSlots(nextDayMorningAStaff, ['Aa', 'Ac', 'Ad', 'Ae'], allNextDayStaff);
-        rightTitle = `明早 A Duty（07:18-15:48 · ${formatDateToDdMm(nextDateStr)}）`;
+        rightTitle = 'A';
         rightTargetDate = nextDateStr;
         if (isEarlyMorningCurrentNight) {
           // 午夜後至 07:18：正在當值的夜更是「今日格仔 N」（昨夜 23:03 開工），不是今晚的下一更 N
           leftList = nextDayCellNStaff;
-          leftTitle = `N Duty（23:03-07:18 · 昨夜${formatDateToDdMm(dateStr)} 23:03開工 · 今日${formatDateToDdMm(nextDateStr)}格）`;
+          leftTitle = 'N';
           leftTargetDate = nextDateStr;
         } else {
           leftList = nextDayCellNStaff;
-          leftTitle = isPastReview
-            ? `N Duty（23:03-07:18 · ${formatDateToDdMm(dateStr)}開工 · 翌日${formatDateToDdMm(nextDateStr)}格）`
-            : `N Duty（23:03-07:18 · 今晚開工 · 明日${formatDateToDdMm(nextDateStr)}格）`;
+          leftTitle = 'N';
           leftTargetDate = nextDateStr;
         }
         leftBadge = 'indigo';
@@ -4811,34 +4868,19 @@
       const todayCellNCount = todayCellNStaff.filter(p => !isSlDutyCode(p.code)).length;
 
       document.getElementById('current-shift-title').textContent = leftTitle;
-      document.getElementById('current-shift-tag').textContent = slot === 'N' ? 'N Duty' : `${slot} Duty`;
       setOnDutyCountBadge('current-shift-count', leftActiveCount, slot);
 
-      const leftWarnEl = document.getElementById('current-shift-warn');
-      if (leftActiveCount < 2 && leftList.length > 0) {
-        leftWarnEl.textContent = `⚠ 缺${2 - leftActiveCount}人`;
-        leftWarnEl.classList.remove('hidden');
-      } else {
-        leftWarnEl.classList.add('hidden');
-      }
 
       document.getElementById('next-shift-title').textContent = rightTitle;
-      document.getElementById('next-shift-tag').textContent = slot === 'A' ? 'P Duty' : (slot === 'P' ? 'N Duty' : '明早 A');
       setOnDutyCountBadge('next-shift-count', rightActiveCount, slot === 'A' ? 'P' : (slot === 'P' ? 'N' : 'A'));
 
-      const rightWarnEl = document.getElementById('next-shift-warn');
-      if (rightActiveCount < 2 && rightList.length > 0) {
-        rightWarnEl.textContent = `⚠ 缺${2 - rightActiveCount}人`;
-        rightWarnEl.classList.remove('hidden');
-      } else {
-        rightWarnEl.classList.add('hidden');
-      }
 
       setOnDutyCountBadge('mid-shift-count', midActiveCount, 'M');
       // 回顧過去更期：左欄只顯示所選更別（右欄下一更隱藏、左欄全闊），
       // 但 A／P 回顧要加中更卡，每更都要加同更大夫／姑娘 Duty 卡
-      document.getElementById('next-shift-card').classList.toggle('hidden', isPastReview);
-      document.getElementById('onduty-shift-cards-grid').style.gridTemplateColumns = isPastReview ? '1fr' : '';
+      const hideNextShiftCard = isPastReview || !isNextShiftCardVisible(slot, dateStr, new Date());
+      document.getElementById('next-shift-card').classList.toggle('hidden', hideNextShiftCard);
+      document.getElementById('onduty-shift-cards-grid').style.gridTemplateColumns = hideNextShiftCard ? '1fr' : '';
       document.getElementById('medical-staff-duty-card').classList.remove('hidden');
       // N Duty 不顯示中更卡片（A / P Duty 照常顯示，包括回顧過去）
       document.getElementById('mid-shift-card').classList.toggle('hidden', slot === 'N');
@@ -4877,7 +4919,7 @@
         ...(!isPastReview && slot === 'A' ? todayCellNStaff.map(p => ({ ...p, targetDate: dateStr, isTonightNight: false, isSleepingPreview: dateStr > getTodayLocalStr() })) : []),
         ...leftList.filter(p => !p.isDisabledEmpty).map(p => ({ ...p, targetDate: leftTargetDate, isTonightNight: leftIsTonightNight })),
         ...(slot !== 'N' ? midStaff.map(p => ({ ...p, targetDate: dateStr, isTonightNight: false })) : []),
-        ...(!isPastReview ? rightList.filter(p => !p.isDisabledEmpty).map(p => ({ ...p, targetDate: rightTargetDate, isTonightNight: rightIsTonightNight })) : [])
+        ...(!hideNextShiftCard ? rightList.filter(p => !p.isDisabledEmpty).map(p => ({ ...p, targetDate: rightTargetDate, isTonightNight: rightIsTonightNight })) : [])
       ].forEach(p => {
         if (!seenNames.has(p.name)) {
           seenNames.add(p.name);
@@ -6511,6 +6553,6 @@
 
     window.addEventListener('DOMContentLoaded', initApp);
   </script>
-  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-28-0110</div>
+  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-28-0414</div>
 </body>
 </html>
