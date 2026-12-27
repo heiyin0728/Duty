@@ -2610,8 +2610,8 @@
 
     function getSlotByCurrentClockTime(dateObj = new Date()) {
       const mins = dateObj.getHours() * 60 + dateObj.getMinutes();
-      if (mins >= 300 && mins < 948) return 'A'; // A Duty 頁面提早當日 05:00 顯示
-      if (mins >= 948 && mins < 1350) return 'P';
+      if (mins >= 300 && mins < 948) return 'A'; // A Duty 07:18-15:48；頁面保留提早當日 05:00 顯示預覽
+      if (mins >= 948 && mins < 1383) return 'P'; // P Duty 15:48-23:03；其餘 N Duty 23:03-07:18
       return 'N';
     }
 
@@ -4709,7 +4709,7 @@
       return (now.getHours() * 60 + now.getMinutes()) < 600;
     }
 
-    // 回顧過去更期：所選日期已過，或今日該更已完（A 15:48／P 22:30 後；N 更翌朝才完）
+    // 回顧過去更期：所選日期已過，或今日該更已完（A 15:48／P 23:03 後；N 更翌朝 07:18 才完）
     function isPastOnDutyReview(dateStr, slot, nowDate) {
       const now = nowDate || new Date();
       const todayStr = formatLocalDate(now);
@@ -4717,7 +4717,7 @@
       if (dateStr > todayStr) return false;
       const mins = now.getHours() * 60 + now.getMinutes();
       if (slot === 'A') return mins >= 948;
-      if (slot === 'P') return mins >= 1350;
+      if (slot === 'P') return mins >= 1383;
       return false;
     }
 
@@ -4757,8 +4757,8 @@
       if (slot === 'A') {
         leftList = padDutyCardsWithMissingSlots(aStaff, ['Aa', 'Ac', 'Ad', 'Ae'], allTodayStaff);
         rightList = padDutyCardsWithMissingSlots(pStaff, ['Pa', 'Pe', 'Ec', 'Ed'], allTodayStaff);
-        leftTitle = 'A Duty';
-        rightTitle = 'P Duty';
+        leftTitle = 'A Duty（07:18-15:48）';
+        rightTitle = 'P Duty（15:48-23:03）';
         leftBadge = 'teal';
         rightBadge = 'indigo';
         leftTargetDate = dateStr;
@@ -4766,8 +4766,8 @@
       } else if (slot === 'P') {
         leftList = padDutyCardsWithMissingSlots(pStaff, ['Pa', 'Pe', 'Ec', 'Ed'], allTodayStaff);
         rightList = nextDayCellNStaff;
-        leftTitle = 'P Duty';
-        rightTitle = `N Duty（今晚22:30開工 · 明日${formatDateToDdMm(nextDateStr)}格）`;
+        leftTitle = 'P Duty（15:48-23:03）';
+        rightTitle = `N Duty（23:03-07:18 · 今晚開工 · 明日${formatDateToDdMm(nextDateStr)}格）`;
         leftBadge = 'indigo';
         rightBadge = 'indigo';
         leftTargetDate = dateStr;
@@ -4780,18 +4780,18 @@
         // N Duty 右卡一律「明早 A Duty」：抽所選日期下一日的 A 更姓名
         // （凌晨正在當值的夜更亦然，例如 24/12 凌晨顯示 25/12 明早 A）
         rightList = padDutyCardsWithMissingSlots(nextDayMorningAStaff, ['Aa', 'Ac', 'Ad', 'Ae'], allNextDayStaff);
-        rightTitle = `明早 A Duty（${formatDateToDdMm(nextDateStr)}）`;
+        rightTitle = `明早 A Duty（07:18-15:48 · ${formatDateToDdMm(nextDateStr)}）`;
         rightTargetDate = nextDateStr;
         if (isEarlyMorningCurrentNight) {
-          // 午夜後至 07:18：正在當值的夜更是「今日格仔 N」（昨夜 22:30 開工），不是今晚的下一更 N
+          // 午夜後至 07:18：正在當值的夜更是「今日格仔 N」（昨夜 23:03 開工），不是今晚的下一更 N
           leftList = todayCellNStaff;
-          leftTitle = `N Duty（昨夜22:30開工 · 今日${formatDateToDdMm(dateStr)}格）`;
+          leftTitle = `N Duty（23:03-07:18 · 昨夜開工 · 今日${formatDateToDdMm(dateStr)}格）`;
           leftTargetDate = dateStr;
         } else {
           leftList = nextDayCellNStaff;
           leftTitle = isPastReview
-            ? `N Duty（${formatDateToDdMm(dateStr)} 22:30開工 · 翌日${formatDateToDdMm(nextDateStr)}格）`
-            : `N Duty（今晚22:30開工 · 明日${formatDateToDdMm(nextDateStr)}格）`;
+            ? `N Duty（23:03-07:18 · ${formatDateToDdMm(dateStr)}開工 · 翌日${formatDateToDdMm(nextDateStr)}格）`
+            : `N Duty（23:03-07:18 · 今晚開工 · 明日${formatDateToDdMm(nextDateStr)}格）`;
           leftTargetDate = nextDateStr;
         }
         leftBadge = 'indigo';
@@ -5352,7 +5352,7 @@
           : '';
 
         const datePrefixNote = isNightNCode(effCode)
-          ? `（${formatDateToDdMm(addDaysToDateStr(staffDateStr, -1))} 22:30 開工 → ${formatDateToDdMm(staffDateStr)} 07:18 放工）`
+          ? `（${formatDateToDdMm(addDaysToDateStr(staffDateStr, -1))} 23:03 開工 → ${formatDateToDdMm(staffDateStr)} 07:18 放工）`
           : (staffDateStr !== baseDateStr ? `（${formatDateToDdMm(staffDateStr)}）` : '');
 
         const waTitleLink = renderWhatsAppStaffLinkHtml(p.name, {
@@ -6505,6 +6505,6 @@
 
     window.addEventListener('DOMContentLoaded', initApp);
   </script>
-  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-27-2218</div>
+  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-27-2243</div>
 </body>
 </html>
