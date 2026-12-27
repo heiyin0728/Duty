@@ -2514,6 +2514,7 @@
       patternSample: JSON.parse(JSON.stringify(IMAGE3_DEFAULT_PATTERN)),
       selectedSlot: 'A',
       manualSlotOverride: false,
+      lastAutoOnDutyDateStr: '',
       autoBackup: false,
       autoCloudUpload: false,
       hideAllAlarms: true,
@@ -2610,13 +2611,18 @@
 
     function getSlotByCurrentClockTime(dateObj = new Date()) {
       const mins = dateObj.getHours() * 60 + dateObj.getMinutes();
-      if (mins >= 300 && mins < 948) return 'A'; // A Duty 07:18-15:48；頁面保留提早當日 05:00 顯示預覽
-      if (mins >= 948 && mins < 1383) return 'P'; // P Duty 15:48-23:03；其餘 N Duty 23:03-07:18
+      if (mins >= 438 && mins < 948) return 'A'; // A Duty 07:18-15:48
+      if (mins >= 948 && mins < 1383) return 'P'; // P Duty 15:48-23:03；其餘 N Duty 23:03-翌日07:18
       return 'N';
     }
 
     function getEffectiveOnDutyDateStr(dateObj = new Date()) {
-      return formatLocalDate(dateObj);
+      // 所選日期以更別開工日計：凌晨07:18前仍係昨晚23:03開工嘅N Duty，
+      // 例如28號格N更喺27號23:03至28號07:18顯示，所選日期係27號。
+      const mins = dateObj.getHours() * 60 + dateObj.getMinutes();
+      const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+      if (mins < 438) d.setDate(d.getDate() - 1);
+      return formatLocalDate(d);
     }
 
     function updateLiveClockAndAutoSlot(forceAutoSlot = false) {
@@ -2630,20 +2636,23 @@
 
       const liveBadge = document.getElementById('live-today-clock-badge');
       if (liveBadge) {
-        const overnightNote = (autoSlot === 'N' && mins < 300) ? ` · 今日格仔N(昨夜起)` : '';
+        const overnightNote = (autoSlot === 'N' && mins < 438) ? ` · ${formatDateToDdMm(todayStr)}格N(昨夜23:03起)` : (autoSlot === 'N' ? ` · 明日${formatDateToDdMm(addDaysToDateStr(todayStr, 1))}格N` : '');
         liveBadge.textContent = `現時：${hh}:${mm}:${ss}（${autoSlot} Duty${overnightNote}）`;
       }
 
       if (forceAutoSlot || !appState.manualSlotOverride) {
         const slotChanged = (appState.selectedSlot !== autoSlot);
-        if (slotChanged || forceAutoSlot) {
+        const autoDateChanged = (getEffectiveOnDutyDateStr(now) !== appState.lastAutoOnDutyDateStr);
+        if (slotChanged || autoDateChanged || forceAutoSlot) {
           appState.selectedSlot = autoSlot;
           ['A', 'P', 'N'].forEach(s => {
             const btn = document.getElementById('slot-' + s);
             if (btn) btn.classList.toggle('active', s === autoSlot);
           });
           const picker = document.getElementById('today-date-picker');
-          if (picker && !picker.value) picker.value = todayStr;
+          const effectiveDateStr = getEffectiveOnDutyDateStr(now);
+          if (picker && (forceAutoSlot || !picker.value || picker.value === appState.lastAutoOnDutyDateStr)) picker.value = effectiveDateStr;
+          appState.lastAutoOnDutyDateStr = effectiveDateStr;
           const todayView = document.getElementById('view-today');
           if (todayView && !todayView.classList.contains('hidden')) renderTodayView();
         }
@@ -4504,7 +4513,7 @@
     }
 
 
-    /* 大夫更表由同資料夾 doctor-data.js 匯入（window.DOCTOR_DUTY_DATA，2026-11-17至2026-11-30，17號星期二） */
+    /* 大夫更表由同資料夾 doctor-data.js 匯入（window.DOCTOR_DUTY_DATA，2026-11-17至2026-11-30及2026-12-17至2026-12-31，12月1至16日無資料） */
     function doctorDisplayName(name) {
       return String(name || '').split(',')[0].trim().replace(/^Dr\.?\s+/i, '');
     }
@@ -4587,7 +4596,7 @@
         const rosterDocHtml = rosterDoctors === 'LOAD_ERROR'
           ? `<div style="text-align:center;color:#be123c;font-size:11px;padding:8px 4px;">⚠ 未能載入 doctor-data.js：請確認 doctor-data.js 與 index.html 放在同一資料夾，並重新整理。</div>`
           : rosterDoctors === null
-          ? `<div style="text-align:center;color:#94a3b8;font-size:11px;padding:8px 4px;">大夫更表只有2026-11-17至2026-11-30，此日期／更別未有大夫資料</div>`
+          ? `<div style="text-align:center;color:#94a3b8;font-size:11px;padding:8px 4px;">大夫更表只有2026-11-17至2026-11-30及2026-12-17至2026-12-31，此日期／更別未有大夫資料</div>`
           : rosterDoctors.map((item, idx) => `
               <div class="med-person-item" style="cursor:default;" title="大夫更表（doctor-data.js）">
                 <strong style="color:#4c1d95;">${item.name}</strong>
@@ -4712,15 +4721,12 @@
     // 回顧過去更期：所選日期已過，或今日該更已完（A 15:48／P 23:03 後；N 更翌朝 07:18 才完）
     function isPastOnDutyReview(dateStr, slot, nowDate) {
       const now = nowDate || new Date();
-      const todayStr = formatLocalDate(now);
-      if (dateStr < todayStr) return true;
-      if (dateStr > todayStr) return false;
-      const mins = now.getHours() * 60 + now.getMinutes();
-      if (slot === 'A') return mins >= 948;
-      if (slot === 'P') return mins >= 1383;
-      return false;
+      const end = parseLocalDate(dateStr);
+      if (slot === 'A') end.setHours(15, 48, 0, 0);
+      else if (slot === 'P') end.setHours(23, 3, 0, 0);
+      else { end.setDate(end.getDate() + 1); end.setHours(7, 18, 0, 0); }
+      return now >= end;
     }
-
     function renderTodayView() {
       const dateStr = document.getElementById('today-date-picker').value || getEffectiveOnDutyDateStr(new Date());
       const d = parseLocalDate(dateStr);
@@ -4776,7 +4782,7 @@
       } else {
         const nowForNight = new Date();
         const nowMinsForNight = nowForNight.getHours() * 60 + nowForNight.getMinutes();
-        const isEarlyMorningCurrentNight = (dateStr === getTodayLocalStr() && nowMinsForNight < 438);
+        const isEarlyMorningCurrentNight = (dateStr === addDaysToDateStr(getTodayLocalStr(), -1) && nowMinsForNight < 438);
         // N Duty 右卡一律「明早 A Duty」：抽所選日期下一日的 A 更姓名
         // （凌晨正在當值的夜更亦然，例如 24/12 凌晨顯示 25/12 明早 A）
         rightList = padDutyCardsWithMissingSlots(nextDayMorningAStaff, ['Aa', 'Ac', 'Ad', 'Ae'], allNextDayStaff);
@@ -4784,9 +4790,9 @@
         rightTargetDate = nextDateStr;
         if (isEarlyMorningCurrentNight) {
           // 午夜後至 07:18：正在當值的夜更是「今日格仔 N」（昨夜 23:03 開工），不是今晚的下一更 N
-          leftList = todayCellNStaff;
-          leftTitle = `N Duty（23:03-07:18 · 昨夜開工 · 今日${formatDateToDdMm(dateStr)}格）`;
-          leftTargetDate = dateStr;
+          leftList = nextDayCellNStaff;
+          leftTitle = `N Duty（23:03-07:18 · 昨夜${formatDateToDdMm(dateStr)} 23:03開工 · 今日${formatDateToDdMm(nextDateStr)}格）`;
+          leftTargetDate = nextDateStr;
         } else {
           leftList = nextDayCellNStaff;
           leftTitle = isPastReview
@@ -6505,6 +6511,6 @@
 
     window.addEventListener('DOMContentLoaded', initApp);
   </script>
-  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-27-2243</div>
+  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-28-0110</div>
 </body>
 </html>
