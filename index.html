@@ -4026,6 +4026,8 @@
       return 'st-leave';
     }
 
+    // DutyList 底部總計：以大寫字母統計，忽略小寫字母（Aa/Ac/Ad/Ae→A、Pa/Pe/Pu/Pd 及 Ec/Ed→P（E更計入P更）、Na/Ne→N）；
+    // [] 括號更（包括 [A]e、[P]d 等半括號寫法）不計入總計；11-8／9-6 無大寫字母，照舊入中更。
     function countWorkingByCategory(rows, dayIdx) {
       let aCount = 0;
       let pCount = 0;
@@ -4033,11 +4035,13 @@
       let nCount = 0;
       rows.forEach(r => {
         const rawCode = (r.duties[dayIdx] || '').trim();
-        if (!rawCode || hasSquareBrackets(rawCode)) return;
-        if (isMorningACode(rawCode)) aCount++;
-        else if (isAfternoonPCode(rawCode)) pCount++;
-        else if (isMidShiftCode(rawCode)) midCount++;
-        else if (isNightNCode(rawCode)) nCount++;
+        if (!rawCode || rawCode.includes('[') || rawCode.includes(']')) return;
+        if (isMidShiftCode(rawCode)) { midCount++; return; }
+        if (isLeaveOrOffCode(rawCode) || /^SL\//i.test(rawCode)) return;
+        const first = rawCode.charAt(0).toUpperCase();
+        if (first === 'A') aCount++;
+        else if (first === 'P' || first === 'E') pCount++;
+        else if (first === 'N') nCount++;
       });
       return { aCount, pCount, midCount, nCount };
     }
@@ -6190,7 +6194,7 @@
     }
 
 
-    /* 向下快速拉動返回 watch 主頁（v2026-12-27-1133）
+    /* 向下快速拉動返回 watch 主頁（v2026-12-27-1252）
        只在頁面頂部（scrollY<=2）快速下拉（dy>=90、450ms 內、垂直主導）觸發；
        正常捲動、已捲離頂部、表格橫滑、modal 開啟或有未儲存編輯時不觸發。 */
     function pullDownHomeOk(dx, dy, dtMs, startScrollY) {
@@ -6248,6 +6252,6 @@
 
     window.addEventListener('DOMContentLoaded', initApp);
   </script>
-  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-27-1133</div>
+  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-27-1252</div>
 </body>
 </html>
