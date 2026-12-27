@@ -3975,28 +3975,24 @@
       return c === '11-8' || c === '11/8' || c === '9-6' || c === '9/5' || c.endsWith('/11-8') || c.endsWith('/11/8');
     }
 
+    // OnDuty 分更：大寫 A 開頭入 A Duty、大寫 P／E 開頭入 P Duty，忽略小寫尾綴
+    // （Aa/Ac/Ad/Ae/A→A Duty；Pa/Pe/Pu/Pd/P 及 Ec/Ed→P Duty）；[] 括號更照舊入卡並保留括號顯示。
+    function dutyCodeParts(code) {
+      const c = unwrapBracketDuty(sanitizeTwoLetterDutyCode(code || ''));
+      if (!c) return [];
+      return c.split('/').map(part => unwrapBracketDuty(part.trim())).filter(Boolean);
+    }
+
     function isMorningACode(code) {
-      const c = unwrapBracketDuty(code);
+      const c = unwrapBracketDuty(sanitizeTwoLetterDutyCode(code || ''));
       if (!c || isLeaveOrOffCode(c) || isMidShiftCode(c)) return false;
-      const upper = c.toUpperCase();
-      if (upper === 'AA' || upper === 'AC' || upper === 'AD' || upper === 'AE' || upper === 'A') return true;
-      if (c.includes('/')) {
-        const parts = c.split('/').map(s => s.trim().toUpperCase());
-        return parts.some(p => ['AA', 'AC', 'AD', 'AE', 'A'].includes(p));
-      }
-      return false;
+      return dutyCodeParts(c).some(part => part.charAt(0) === 'A' && !isLeaveOrOffCode(part));
     }
 
     function isAfternoonPCode(code) {
-      const c = unwrapBracketDuty(code);
+      const c = unwrapBracketDuty(sanitizeTwoLetterDutyCode(code || ''));
       if (!c || isLeaveOrOffCode(c) || isMidShiftCode(c)) return false;
-      const upper = c.toUpperCase();
-      if (['PA', 'PE', 'PU', 'EC', 'ED', 'PD', 'P'].includes(upper)) return true;
-      if (c.includes('/')) {
-        const parts = c.split('/').map(s => s.trim().toUpperCase());
-        return parts.some(p => ['PA', 'PE', 'PU', 'EC', 'ED', 'PD', 'P'].includes(p));
-      }
-      return false;
+      return dutyCodeParts(c).some(part => (part.charAt(0) === 'P' || part.charAt(0) === 'E') && !isLeaveOrOffCode(part));
     }
 
     function isNightNCode(code) {
@@ -6194,64 +6190,8 @@
     }
 
 
-    /* 向下快速拉動返回 watch 主頁（v2026-12-27-1252）
-       只在頁面頂部（scrollY<=2）快速下拉（dy>=90、450ms 內、垂直主導）觸發；
-       正常捲動、已捲離頂部、表格橫滑、modal 開啟或有未儲存編輯時不觸發。 */
-    function pullDownHomeOk(dx, dy, dtMs, startScrollY) {
-      return startScrollY <= 2 && dy >= 90 && dtMs <= 450 && dy > Math.abs(dx) * 1.6;
-    }
-    (function initPullDownHome() {
-      var sx = 0, sy = 0, st = 0, startScrollY = 0, tracking = false, suppressClickUntil = 0;
-      function pageScrollY() {
-        return window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
-      }
-      function blocked(target) {
-        if (document.querySelector('.modal-backdrop:not(.hidden)')) return true;
-        if (target && target.closest && target.closest('.modal-backdrop')) return true;
-        var ae = document.activeElement;
-        if (ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) return true;
-        try {
-          if (typeof appState !== 'undefined' && appState.pendingRosterChanges && appState.pendingRosterChanges.length > 0) return true;
-        } catch (e) {}
-        var el = target;
-        while (el && el !== document.body) {
-          if (el.scrollTop > 2) return true;
-          el = el.parentElement;
-        }
-        return false;
-      }
-      document.addEventListener('touchstart', function (e) {
-        tracking = false;
-        if (!e.touches || e.touches.length !== 1) return;
-        startScrollY = pageScrollY();
-        if (startScrollY > 2) return;
-        if (blocked(e.target)) return;
-        sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now();
-        tracking = true;
-      }, { passive: true });
-      document.addEventListener('touchend', function (e) {
-        if (!tracking) return;
-        tracking = false;
-        if (!e.changedTouches || e.changedTouches.length !== 1) return;
-        var dx = e.changedTouches[0].clientX - sx;
-        var dy = e.changedTouches[0].clientY - sy;
-        if (pullDownHomeOk(dx, dy, Date.now() - st, startScrollY)) {
-          suppressClickUntil = Date.now() + 350;
-          window.location.href = 'https://heiyin0728.github.io/watch/index.html';
-        }
-      }, { passive: true });
-      document.addEventListener('touchcancel', function () { tracking = false; }, { passive: true });
-      document.addEventListener('click', function (e) {
-        if (Date.now() < suppressClickUntil) {
-          e.preventDefault();
-          e.stopPropagation();
-          suppressClickUntil = 0;
-        }
-      }, true);
-    })();
-
     window.addEventListener('DOMContentLoaded', initApp);
   </script>
-  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-27-1252</div>
+  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-27-1320</div>
 </body>
 </html>
