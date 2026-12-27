@@ -141,15 +141,15 @@ window.EXTERNAL_WEEK_DATA = {
       { row: 2, name: '馮嘉錂', duties: ['Na', 'O', 'Ec', '11-8', 'WO', 'Pu', 'Ac'] },
       { row: 3, name: '蘇靖珊', duties: ['AL', 'AL', 'AL', 'AL', 'SH', 'WO', 'O'] },
       { row: 4, name: '葉曉彤', duties: ['Ad', 'WO', 'Ne', 'O', 'WO', 'SH', 'Pa'] },
-      { row: 5, name: '黃雅倩', duties: ['11-8', 'Ec', 'Ed', 'WO', 'O', 'Ac', 'Pe'] },
+      { row: 5, name: '黃雅倩', duties: ['11-8', 'Ec', 'Ed', 'WO', 'O', 'Ac', 'Pc+e'] },
       { row: 6, name: '黃詩琪', duties: ['Ed', 'SH', 'Ad', 'Aa', 'Ne', 'WO', 'O'] },
       { row: 7, name: '李嘉琪', duties: ['Pa', 'SL', 'SL', 'WO', 'Aa', 'Ne', 'O'] },
       { row: 8, name: '梅潔瑜', duties: ['Aa', 'Ne', 'O', 'Ac', 'Ad', 'Aa', 'Ne'] },
       { row: 9, name: '陳曦彥', duties: ['O', 'Pa', '11-8', 'Ad', 'Ed', 'WO', 'Aa'] },
       { row: 10, name: '關鉦', duties: ['Ne', 'O', 'WO', 'SL', 'SL', 'Ed', 'SH'] },
       { row: 11, name: '吳愷欣', duties: ['Ae', 'Na', 'O', 'Pa', 'SH', '11-8', 'WO'] },
-      { row: 12, name: '吳媛', duties: ['WO', 'Ae', 'Na', 'O', 'Ec', 'Pe', 'Ed'] },
-      { row: 13, name: '吳珈翹', duties: ['9-6', 'Aa', 'Ae', 'Na', 'SH', 'O', 'Ec'] },
+      { row: 12, name: '吳媛', duties: ['WO', 'Ae', 'Na', 'O', 'Ec+e', 'Pe', 'Ed'] },
+      { row: 13, name: '吳珈翹', duties: ['9-6', 'Aa', 'Ae', 'Na', 'SH', 'O', 'SL'] },
       { row: 14, name: '黃愛萍', duties: ['Pe', '11-8', 'SH', 'Ae', 'Na', 'O', 'WO'] },
       { row: 15, name: '王曉雯', duties: ['Pu', 'Pe', 'Pe', 'WO', 'Ae', 'Na', 'O'] },
       { row: 16, name: '丘飛鵬', duties: ['AL', 'AL', 'AL', 'AL', 'AL', 'WO', 'O'] },
@@ -157,7 +157,7 @@ window.EXTERNAL_WEEK_DATA = {
       { row: 18, name: '朱翠君', duties: ['O', 'WO', 'Ac', 'Ec', '11-8', 'Ec', '11-8'] },
       { row: 19, name: '張麗', duties: ['WO', 'Ac', 'O', 'Pe', 'Ac', 'Pa', 'Ad'] },
       { row: 20, name: '謝小曼', duties: ['[Ac]', '[Pd]', 'SH', '[Ae]', '[Na]', 'O', 'WO'] },
-      { row: 21, name: '侯嘉敏', duties: ['Ec', 'Pd', 'Pa', 'Pd', 'Pe', 'WO', 'O'] }
+      { row: 21, name: '侯嘉敏', duties: ['Ec', 'Pd', 'Pa', 'Pd', 'Pa', 'WO', 'O'] }
     ]
   },
   '2026-12-28': {
