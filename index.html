@@ -602,6 +602,8 @@
     /* DutyList：SL 淺黑色（灰色）高亮；總計早／午更少過 4 人紅色高亮 */
     #roster-swipe-container td.sl-duty-cell { background: #d6d9de !important; }
     #roster-swipe-container .cell-pill.st-sl { background: #9aa3ad; color: #111827; font-weight: 800; }
+    .person-chip .code-badge.sl-badge { background: #9aa3ad; color: #111827; font-weight: 800; }
+    .person-chip.st-sl-person { background: #e5e7eb !important; border-color: #9aa3ad !important; color: #374151; }
     #roster-swipe-container tfoot td.count-low-red {
       background: #dc2626 !important; color: #fff !important; font-weight: 900;
       box-shadow: inset 0 0 0 1.5px #991b1b;
@@ -3964,6 +3966,18 @@
       return ['O', 'WO', 'OW', 'AL', 'SL', 'SH', 'PH', 'CL', 'ML', 'VL'].includes(c);
     }
 
+    // SL/原更：JS 保留原更；DutyList 只顯示 SL，OnDuty 顯示「SL 原更」（如 SL Ec）
+    function dutyListDisplayCode(code) {
+      const c = sanitizeTwoLetterDutyCode(code || '');
+      return /^SL\//i.test(unwrapBracketDuty(c)) ? 'SL' : c;
+    }
+
+    function onDutySlDisplayCode(code) {
+      const c = unwrapBracketDuty(sanitizeTwoLetterDutyCode(code || ''));
+      const m = c.match(/^SL\/(.+)$/i);
+      return m ? `SL ${m[1].trim()}` : 'SL';
+    }
+
     function isPredictOffBadgeCode(code) {
       if (!code) return false;
       const c = unwrapBracketDuty(code).toUpperCase();
@@ -3971,7 +3985,8 @@
     }
 
     function isMidShiftCode(code) {
-      const c = unwrapBracketDuty(code).trim();
+      // SL/原更：按原更分類（SL/9-6、SL/11-8 入中更卡）
+      const c = unwrapBracketDuty(code).trim().replace(/^SL\//i, '');
       return c === '11-8' || c === '11/8' || c === '9-6' || c === '9/5' || c.endsWith('/11-8') || c.endsWith('/11/8');
     }
 
@@ -4032,8 +4047,8 @@
       rows.forEach(r => {
         const rawCode = (r.duties[dayIdx] || '').trim();
         if (!rawCode || rawCode.includes('[') || rawCode.includes(']')) return;
-        if (isMidShiftCode(rawCode)) { midCount++; return; }
         if (isLeaveOrOffCode(rawCode) || /^SL\//i.test(rawCode)) return;
+        if (isMidShiftCode(rawCode)) { midCount++; return; }
         const first = rawCode.charAt(0).toUpperCase();
         if (first === 'A') aCount++;
         else if (first === 'P' || first === 'E') pCount++;
@@ -4150,13 +4165,18 @@
       const cardClasses = ['person-chip'];
       if (isCardDisabled) {
         cardClasses.push('st-empty-slot');
+      } else if (isSlDutyCode(effectiveCode)) {
+        cardClasses.push('st-sl-person');
       } else if (status.cssClass) {
         cardClasses.push(status.cssClass);
       }
       if (isHighlighted) cardClasses.push('hl');
 
+      const isSlPerson = !isCardDisabled && isSlDutyCode(effectiveCode);
       let pillsHtml = '';
-      if (!isCardDisabled) {
+      if (isSlPerson) {
+        pillsHtml += `<span class="status-mini-pill off-work">病假 SL</span>`;
+      } else if (!isCardDisabled) {
         if (status.puSubNote) {
           pillsHtml += `<span class="status-mini-pill pu-sub-sl">🔄 ${status.puSubNote}</span>`;
         }
@@ -4191,7 +4211,8 @@
 
       const badgeLabel = isCardDisabled
         ? `缺 ${effectiveCode}`
-        : (status.isCoveringPartner ? `${displayCode} (替${effectiveCode})` : displayCode);
+        : (isSlPerson ? onDutySlDisplayCode(effectiveCode)
+          : (status.isCoveringPartner ? `${displayCode} (替${effectiveCode})` : displayCode));
 
       return `
         <div ${clickHandler} class="${cardClasses.join(' ')}" title="${isCardDisabled ? 'SL 病假懸空崗位' : '點擊查看該同事當日更期、工作簡介及未來 7 日更期'}">
@@ -4201,7 +4222,7 @@
               ${nameElementHtml}
             </div>
             <div class="chip-badges-wrap">
-              <span class="code-badge ${isCardDisabled ? 'warn' : badgeClass} duty-font">${badgeLabel}</span>
+              <span class="code-badge ${isCardDisabled ? 'warn' : (isSlPerson ? 'sl-badge' : badgeClass)} duty-font">${badgeLabel}</span>
             </div>
           </div>
           ${subRowHtml}
@@ -4219,11 +4240,13 @@
         if (!presentNormCodes.has(reqCode)) {
           const slHolder = (allDayRoster || []).find(p => {
             const raw = unwrapBracketDuty(p.code).toUpperCase();
-            return raw === 'SL' || raw.startsWith('SL/');
+            if (raw === 'SL') return true;
+            // SL/原更本人已在原更卡顯示，不重複加缺位卡
+            return false;
           });
           displayList.push({
             row: slHolder ? slHolder.row : '—',
-            name: slHolder ? `${slHolder.name} (SL)` : '待補位 (SL)',
+            name: slHolder ? `${slHolder.name} (SL)` : '待補位',
             code: reqCode,
             isDisabledEmpty: true
           });
@@ -4503,10 +4526,10 @@
         leftIsTonightNight = true;
       }
 
-      const leftActiveCount = leftList.filter(p => !p.isDisabledEmpty).length;
-      const rightActiveCount = rightList.filter(p => !p.isDisabledEmpty).length;
-      const midActiveCount = midStaff.length;
-      const todayCellNCount = todayCellNStaff.length;
+      const leftActiveCount = leftList.filter(p => !p.isDisabledEmpty && !isSlDutyCode(p.code)).length;
+      const rightActiveCount = rightList.filter(p => !p.isDisabledEmpty && !isSlDutyCode(p.code)).length;
+      const midActiveCount = midStaff.filter(p => !isSlDutyCode(p.code)).length;
+      const todayCellNCount = todayCellNStaff.filter(p => !isSlDutyCode(p.code)).length;
 
       document.getElementById('current-shift-title').textContent = leftTitle;
       document.getElementById('current-shift-tag').textContent = slot === 'N' ? 'N Duty' : `${slot} Duty`;
@@ -5593,7 +5616,13 @@
 
       const useBrackets = document.getElementById('duty-picker-bracket-chk').checked;
       let finalVal = sanitizeTwoLetterDutyCode(baseCode);
-      if (finalVal && useBrackets) {
+      if (finalVal.toUpperCase() === 'SL') {
+        // SL 保留原更期：寫成 SL/原更，OnDuty 在原更卡顯示 SL
+        const orig = unwrapBracketDuty(sanitizeTwoLetterDutyCode(pickerTarget.currentVal || ''));
+        if (/^SL\//i.test(orig)) finalVal = orig;
+        else if (orig && !isLeaveOrOffCode(orig)) finalVal = `SL/${orig}`;
+      }
+      if (finalVal && useBrackets && !/^SL\//i.test(finalVal)) {
         finalVal = `[${unwrapBracketDuty(finalVal)}]`;
       }
 
@@ -5681,7 +5710,7 @@
           const rawVal = sanitizeTwoLetterDutyCode(d);
           const effInfo = getEffectiveDutyWithPuSlSub(cellDateStr, cleanRName);
           const isPuReplaced = Boolean(effInfo.puSubFromStaff);
-          const dispVal = isPuReplaced ? `${effInfo.code}替` : rawVal;
+          const dispVal = isPuReplaced ? `${effInfo.code}替` : dutyListDisplayCode(rawVal);
           const isSl = isSlDutyCode(rawVal);
           const badgeCls = isPuReplaced ? 'st-p-pu-sub' : (isSl ? 'st-sl' : getDutyBadgeClass(rawVal));
 
@@ -5698,9 +5727,9 @@
           <tr class="${isFullAlWeek ? 'al-full-week-row' : ''}">
             <td class="roster-col-idx roster-row-number" onclick="toggleRosterRowHighlight(${rIdx})" title="點按多選高亮全列，再點一次取消">${r.row || rIdx + 1}</td>
             <td class="roster-col-name">${waNameLink}</td>
-            <td class="col-edge duty-font ${isSlDutyCode(prevSunVal) ? 'sl-duty-cell' : ''} ${prevSunChanged ? 'changed-duty-cell' : ''}" ${prevSunChanged ? 'title="已更改更期"' : ''}><span class="cell-pill ${isSlDutyCode(prevSunVal) ? 'st-sl' : getDutyBadgeClass(prevSunVal)}">${prevSunVal || '-'}</span></td>
+            <td class="col-edge duty-font ${isSlDutyCode(prevSunVal) ? 'sl-duty-cell' : ''} ${prevSunChanged ? 'changed-duty-cell' : ''}" ${prevSunChanged ? 'title="已更改更期"' : ''}><span class="cell-pill ${isSlDutyCode(prevSunVal) ? 'st-sl' : getDutyBadgeClass(prevSunVal)}">${dutyListDisplayCode(prevSunVal) || '-'}</span></td>
             ${dayCellsHtml}
-            <td class="col-edge duty-font ${isSlDutyCode(nextMonVal) ? 'sl-duty-cell' : ''} ${nextMonChanged ? 'changed-duty-cell' : ''}" ${nextMonChanged ? 'title="已更改更期"' : ''}><span class="cell-pill ${isSlDutyCode(nextMonVal) ? 'st-sl' : getDutyBadgeClass(nextMonVal)}">${nextMonVal || '-'}</span></td>
+            <td class="col-edge duty-font ${isSlDutyCode(nextMonVal) ? 'sl-duty-cell' : ''} ${nextMonChanged ? 'changed-duty-cell' : ''}" ${nextMonChanged ? 'title="已更改更期"' : ''}><span class="cell-pill ${isSlDutyCode(nextMonVal) ? 'st-sl' : getDutyBadgeClass(nextMonVal)}">${dutyListDisplayCode(nextMonVal) || '-'}</span></td>
           </tr>
         `;
       }).join('');
@@ -6192,6 +6221,6 @@
 
     window.addEventListener('DOMContentLoaded', initApp);
   </script>
-  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-27-1320</div>
+  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-27-1520</div>
 </body>
 </html>
