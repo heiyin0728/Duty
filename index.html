@@ -289,6 +289,7 @@
       border: 1px solid #d8b4fe;
       white-space: nowrap;
     }
+    .nurse-loc-blue { color:#1d4ed8; font-size:10.5px; font-weight:800; margin-left:4px; }
     .med-col-box.nurse-box .med-post-badge {
       background: #fce7f3;
       color: #9d174d;
@@ -546,9 +547,11 @@
       .roster-col-idx { width: 24px; font-size: 10px; }
       .roster-col-name { width: 64px; }
     }
-    /* DutyList 前星期日／後星期一邊欄：淺藍底，與一至日白底分開 */
-    #roster-swipe-container .col-edge { background: #dbeafe !important; color: #334155; }
-    #roster-swipe-container th.col-edge { background: #bfdbfe !important; color: #1e3a5f; }
+    /* DutyList 前星期日／後星期一邊欄：高對比藍底，與一至日白底明顯分開 */
+    #roster-swipe-container .col-edge { background: #bfdbfe !important; color: #1e3a8a; font-weight: 700; border-left: 2px solid #2563eb !important; border-right: 2px solid #2563eb !important; }
+    #roster-swipe-container th.col-edge { background: #1d4ed8 !important; color: #fff !important; font-weight: 900; }
+    /* DutyList 當日日期欄頭高亮（只高亮欄頭，不自動選擇全欄） */
+    #roster-swipe-container th.roster-today-header { background: #0f766e !important; color: #fff !important; font-weight: 900; box-shadow: inset 0 0 0 2px #134e4a; }
     .col-day { cursor: pointer; }
     .col-day:hover { background: #f0fdfa; }
     /* DutyList 專用：點按日期／數字多選高亮全欄／全列（只限 DutyList 表格） */
@@ -589,9 +592,10 @@
       color: #fff !important;
       font-weight: 800;
     }
-    /* DutyList 專用：已更改更期以紅框標示（確認儲存後保留至重新整理頁面） */
+    /* DutyList 專用：已更改更期以紅框標示（存本機，重新整理／更新 index 版本後仍保留，改返原更或放棄改動先移除） */
     #roster-swipe-container .col-day.pending-dirty-cell,
-    #roster-swipe-container .col-day.changed-duty-cell {
+    #roster-swipe-container .col-day.changed-duty-cell,
+    #roster-swipe-container .col-edge.changed-duty-cell {
       background: #fff1f2 !important;
       box-shadow: inset 0 0 0 2.5px #dc2626 !important;
     }
@@ -1169,9 +1173,6 @@
           <button type="button" id="btn-export-duty-data" onclick="exportDutyDataJs()" class="btn-sm btn-export-sm" style="background:#ecfdf5;color:#047857;border-color:#6ee7b7;" title="匯出 duty-data.js">⬇ JS <span id="pending-js-badge" style="display:none;background:#be123c;color:#fff;border-radius:8px;padding:0 6px;font-weight:800;"></span></button>
 
         </div>
-        <div style="font-size:11px;color:#475569;font-weight:600;width:100%;">
-          僅顯示已上載更期之星期 · 點按日期多選高亮全欄、點按左邊數字多選高亮全列，再點一次取消該行／欄；點擊更期格可修改或互調，更改後以紅框標示；當日寫 N 代表前一夜 22:30 開工、當朝 07:18 放工
-        </div>
       </div>
 
       <!-- 待匯出／上傳改動提示 -->
@@ -1234,7 +1235,6 @@
 
         <div id="predict-top-collapsible-panel" style="display:flex;flex-direction:column;gap:6px;">
           <div class="toolbar" style="background:#ccfbf1;border:1px solid #5eead4;border-radius:8px;padding:4px 8px;">
-            <span style="font-size:11px;font-weight:700;color:#115e59;">📅 每週全體順延一行（謝小曼下一行固定為侯嘉敏）· 已自動套用 DutyList 規則覆蓋</span>
             <button type="button" onclick="collapsePredictQueryPanel()" class="btn-sm" style="font-size:11px;padding:2px 8px;background:#fff;color:#0f766e;border-color:#5eead4;">▲ 手動收起月曆</button>
           </div>
 
@@ -1245,7 +1245,6 @@
                 <span id="predict-selected-row-pill" style="font-size:10px;background:#ccfbf1;color:#115e59;padding:1px 6px;border-radius:4px;font-weight:800;">未選擇同事</span>
               </div>
               <div id="predict-staff-cards-grid" class="staff-grid-3x7"></div>
-              <div id="locked-current-week-label" style="font-size:11px;color:#0f766e;font-weight:600;margin-top:6px;"></div>
               <div id="reserve-row-notice" class="hidden" style="margin-top:6px;padding:6px 8px;background:#fef3c7;border:1px solid #fcd34d;border-radius:6px;color:#92400e;font-size:11px;font-weight:700;">
                 此同事於該週屬第 18–21 行（替假更期），已嚴格依 21 行規律樣本表或 DutyList 實際更期顯示。
               </div>
@@ -1271,7 +1270,6 @@
           <div class="toolbar" style="margin-bottom:5px;align-items:flex-start;">
             <div style="flex:1;min-width:180px;">
               <strong id="predict-colleagues-title" style="color:#115e59;font-size:12px;">21 行預測更期表</strong>
-              <div style="font-size:10px;color:#64748b;margin-top:1px;">嚴格遵守每過一星期全部姓名轉到下一行（謝小曼下一行固定侯嘉敏），已存在於 DutyList 的週次自動覆蓋顯示（該星期有 5 日 AL 自動全星期紅色）</div>
             </div>
             <button onclick="openSamplePatternViewerModal()" class="sample-mini-thumb-btn" title="點擊放大查看 21 行規律樣本表（唯讀）">
               <div class="sample-mini-grid-icon" aria-hidden="true">
@@ -1664,6 +1662,11 @@
       window.__dutyDataLoadError = false;
       document.write('<script src="duty-data.js" onerror="window.__dutyDataLoadError=true"><\/script>');
     }
+    document.write('<script src="nurse-data.js?v=' + Date.now() + '" onerror="window.__nurseDataLoadError=true"><\/script>');
+    if (window.__nurseDataLoadError || !window.NURSE_WEEK_DATA) {
+      window.__nurseDataLoadError = false;
+      document.write('<script src="nurse-data.js" onerror="window.__nurseDataLoadError=true"><\/script>');
+    }
   </script>
   <script>
     const APPLY_SHIFT_FORM_URL = "https://docs.google.com/forms/d/1wZFdmvXap07wmI2nzzdco4ercp5eYPI82yml-tlhkS8/viewform?edit_requested=true&pli=1&authuser=0";
@@ -1702,6 +1705,61 @@
       const out = {};
       Object.entries(weeks || {}).forEach(([k, v]) => { if (!jsKeys.has(k)) out[k] = v; });
       return out;
+    }
+
+
+    /* ===== 已更改更期紅框（持久記錄）=====
+       確認儲存的改動以「星期一 + 姓名 + 日期」存本機 localStorage，
+       重新整理、匯出上載 duty-data.js、之後更新 index 版本都保留紅框；
+       只有將該格改返原更（baseCode）並確認儲存，或放棄待匯出改動，先移除。 */
+    const ROSTER_CHANGED_CELLS_KEY = 'qeh_aed_roster_changed_cells_v1';
+    function rosterChangedCellKey(mondayStr, rowIdx, dayIdx, name) {
+      const who = name ? ('n:' + name) : ('r:' + rowIdx);
+      return mondayStr + '|' + dayIdx + '|' + who;
+    }
+    function loadRosterChangedCells() {
+      const out = {};
+      try {
+        const raw = localStorage.getItem(ROSTER_CHANGED_CELLS_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(arr)) arr.forEach(e => {
+          if (e && e.monday && typeof e.dayIdx === 'number') {
+            out[rosterChangedCellKey(e.monday, e.rowIdx, e.dayIdx, e.name || '')] = e;
+          }
+        });
+      } catch (e) {}
+      return out;
+    }
+    let rosterChangedCells = loadRosterChangedCells();
+    function saveRosterChangedCells() {
+      try { localStorage.setItem(ROSTER_CHANGED_CELLS_KEY, JSON.stringify(Object.values(rosterChangedCells))); } catch (e) {}
+    }
+    function rememberRosterChangedCell(entry) {
+      const key = rosterChangedCellKey(entry.monday, entry.rowIdx, entry.dayIdx, entry.name || '');
+      const existing = rosterChangedCells[key];
+      const baseCode = existing ? (existing.baseCode || '') : (entry.baseCode || '');
+      if ((entry.newCode || '') === baseCode) {
+        if (existing) { delete rosterChangedCells[key]; saveRosterChangedCells(); }
+        return;
+      }
+      rosterChangedCells[key] = {
+        monday: entry.monday,
+        rowIdx: entry.rowIdx,
+        dayIdx: entry.dayIdx,
+        name: entry.name || '',
+        date: entry.date || addDaysToDateStr(entry.monday, entry.dayIdx),
+        baseCode,
+        newCode: entry.newCode || '',
+        changedAt: existing && existing.changedAt ? existing.changedAt : new Date().toISOString()
+      };
+      saveRosterChangedCells();
+    }
+    function forgetRosterChangedCell(mondayStr, rowIdx, dayIdx, name) {
+      const key = rosterChangedCellKey(mondayStr, rowIdx, dayIdx, name || '');
+      if (rosterChangedCells[key]) { delete rosterChangedCells[key]; saveRosterChangedCells(); }
+    }
+    function isPersistedRosterCellChanged(mondayStr, rowIdx, dayIdx, name) {
+      return Boolean(rosterChangedCells[rosterChangedCellKey(mondayStr, rowIdx, dayIdx, name || '')]);
     }
 
     /* ===== 待匯出改動（overlay）＋匯出 duty-data.js =====
@@ -1758,6 +1816,11 @@
     /* 將 overlay 疊上已合併星期；js 已包含改動的格自動清除；js 被外改的格記錄衝突 */
     function applyPendingJsOverlay(weeks) {
       const state = loadPendingJsState();
+      // 待匯出改動即已確認更改：補記紅框（已上載生效而將被清除的 overlay 亦保留紅框）
+      state.edits.forEach(ed => rememberRosterChangedCell({
+        monday: ed.monday, rowIdx: ed.rowIdx, dayIdx: ed.dayIdx,
+        name: ed.name || '', baseCode: ed.baseCode || '', newCode: ed.newCode || ''
+      }));
       const jsWeeks = normalizedJsWeeks();
       pendingJsConflicts = [];
       let changed = false;
@@ -1834,6 +1897,7 @@
     }
     function discardPendingJsEdits() {
       if (!confirm('確定放棄所有未寫入 duty-data.js 的本機改動？')) return;
+      loadPendingJsState().edits.forEach(ed => forgetRosterChangedCell(ed.monday, ed.rowIdx, ed.dayIdx, ed.name || ''));
       savePendingJsState({ edits: [], deletedWeeks: [], exportedHash: '', exportedAt: '' });
       appState.weeks = mergeWeeksWithDutyDataJs(weeksExcludingDutyDataJs(appState.weeks));
       saveLocalOnly();
@@ -4182,11 +4246,58 @@
       return appState.medDutyByDateSlot[key];
     }
 
+
+    /* 護士更表由同資料夾 nurse-data.js 匯入（window.NURSE_WEEK_DATA；第1-9行不入表） */
+    const NURSE_LOC_ORDER = ['noic','ha','hb','a1','+a1','a2','a3','a4','a5','gric','b2','b3','wc','11-8','sd','c1','c2','c3','c4','c5','ot','fuc'];
+    const NURSE_ROSTER_WEEKS = (typeof window !== 'undefined' && window.NURSE_WEEK_DATA) ? window.NURSE_WEEK_DATA : null;
+    const NURSE_WEEK_KEYS = NURSE_ROSTER_WEEKS ? Object.keys(NURSE_ROSTER_WEEKS).sort() : [];
+    const NURSE_ROSTER_WEEK_START = NURSE_WEEK_KEYS[0] || '';
+    const NURSE_ROSTER_WEEK_END = NURSE_WEEK_KEYS.length ? (() => { const d = parseLocalDate(NURSE_WEEK_KEYS[NURSE_WEEK_KEYS.length - 1]); d.setDate(d.getDate() + 6); return formatLocalDate(d); })() : '';
+    function nurseRosterWeekRows(dateStr) {
+      if (!NURSE_ROSTER_WEEKS) return 'LOAD_ERROR';
+      const d = parseLocalDate(dateStr);
+      for (const key of NURSE_WEEK_KEYS) {
+        const idx = Math.round((d - parseLocalDate(key)) / 86400000);
+        if (idx >= 0 && idx <= 6) return { rows: NURSE_ROSTER_WEEKS[key], dayIdx: idx };
+      }
+      return null;
+    }
+    function getNurseRosterForDateSlot(dateStr, slot) {
+      // N 更入前一日 N Duty：所選日期夜更取翌日格；其餘取當日格
+      const cellDateStr = (slot === 'N') ? getNextDateStr(dateStr) : dateStr;
+      const week = nurseRosterWeekRows(cellDateStr);
+      if (week === 'LOAD_ERROR') return 'LOAD_ERROR';
+      if (!week) return null;
+      const dayIdx = week.dayIdx;
+      const out = [];
+      week.rows.forEach((row, ri) => {
+        const cell = row[2][dayIdx] || '';
+        const parts = cell.split('|');
+        const main = (parts[0] || '').trim();
+        const loc = (parts[1] || '').trim();
+        const base = main.replace(/[\[\]]/g, '').trim().toUpperCase();
+        let ok = false;
+        if (slot === 'A') ok = (base === 'A' || base === 'D' || base.indexOf('11-8') === 0 || base === 'A/N');
+        if (slot === 'P') ok = (base === 'P' || base === 'E' || base.indexOf('11-8') === 0);
+        if (slot === 'N') ok = (base === 'N' || base === 'A/N');
+        if (!ok) return;
+        const locKey = loc ? loc.toLowerCase() : (base.indexOf('11-8') === 0 ? '11-8' : '');
+        const oi = NURSE_LOC_ORDER.indexOf(locKey);
+        const rankLoc = oi >= 0 ? oi : (locKey ? 100 : 200);
+        out.push({ name: row[1], rank: row[0], post: loc || main, main, loc, locKey, rankLoc, order: ri });
+      });
+      out.sort((x, y) => x.rankLoc - y.rankLoc || x.order - y.order);
+      return out;
+    }
+
     function renderMedicalStaffDutyCard(dateStr, slot) {
       const data = getMedDutyDataForDateSlot(dateStr, slot);
       const doctors = Array.isArray(data.doctors) ? data.doctors : [];
       const nurses = Array.isArray(data.nurses) ? data.nurses : [];
-      const total = doctors.length + nurses.length;
+      const rosterNurses = getNurseRosterForDateSlot(dateStr, slot);
+      const rosterCount = Array.isArray(rosterNurses) ? rosterNurses.length : 0;
+      const nurseTotal = nurses.length + rosterCount;
+      const total = doctors.length + nurseTotal;
 
       const titleEl = document.getElementById('med-duty-card-title');
       const totalEl = document.getElementById('med-duty-total-count');
@@ -4198,7 +4309,7 @@
       if (titleEl) titleEl.textContent = `🩺 大夫 / 姑娘 Duty (${slot} 更)`;
       if (totalEl) totalEl.textContent = `${total}人`;
       if (docCountEl) docCountEl.textContent = `${doctors.length}人`;
-      if (nurseCountEl) nurseCountEl.textContent = `${nurses.length}人`;
+      if (nurseCountEl) nurseCountEl.textContent = `${nurseTotal}人`;
 
       if (docListEl) {
         docListEl.innerHTML = doctors.length
@@ -4212,14 +4323,27 @@
       }
 
       if (nurseListEl) {
-        nurseListEl.innerHTML = nurses.length
+        const rosterHtml = rosterNurses === 'LOAD_ERROR'
+          ? `<div style="text-align:center;color:#be123c;font-size:11px;padding:8px 4px;">⚠ 未能載入 nurse-data.js：請確認 nurse-data.js 與 index.html 放在同一資料夾，並重新整理。</div>`
+          : rosterNurses === null
+          ? `<div style="text-align:center;color:#94a3b8;font-size:11px;padding:8px 4px;">護士更表只有 ${NURSE_ROSTER_WEEK_START} 至 ${NURSE_ROSTER_WEEK_END}，此日期／更別未有護士資料</div>`
+          : (rosterNurses.length
+            ? rosterNurses.map((item, idx) => `
+              <div class="med-person-item" style="cursor:default;" title="護士更表（nurse-data.js）">
+                <strong style="color:#831843;">${idx + 1}. ${item.name}</strong>
+                <span class="med-post-badge">${item.post}</span>
+              </div>
+            `).join('')
+            : `<div style="text-align:center;color:#94a3b8;font-size:11px;padding:8px 4px;">此更別未有護士</div>`);
+        const manualHtml = nurses.length
           ? nurses.map((item, idx) => `
               <div class="med-person-item" onclick="openMedDutyModal()" title="點擊編輯姑娘名單">
-                <strong style="color:#831843;">${idx + 1}. ${item.name}</strong>
+                <strong style="color:#831843;">${rosterCount + idx + 1}. ${item.name}</strong>
                 ${item.post ? `<span class="med-post-badge">${item.post}</span>` : ''}
               </div>
             `).join('')
-          : `<div onclick="openMedDutyModal()" style="text-align:center;color:#db2777;font-size:11px;padding:8px 4px;cursor:pointer;">點擊新增當值姑娘</div>`;
+          : '';
+        nurseListEl.innerHTML = rosterHtml + manualHtml;
       }
     }
 
@@ -4294,6 +4418,14 @@
       saveState(false);
       renderMedDutyModalLists(dateStr, slot);
       renderMedicalStaffDutyCard(dateStr, slot);
+    }
+
+    /* Sleeping 卡片：A Duty 顯示；當日上午 10:00 起不再顯示（其他日期預覽不受影響） */
+    function isSleepingCardVisible(slot, dateStr, nowDate) {
+      if (slot !== 'A') return false;
+      const now = nowDate || new Date();
+      if (dateStr !== formatLocalDate(now)) return true;
+      return (now.getHours() * 60 + now.getMinutes()) < 600;
     }
 
     function renderTodayView() {
@@ -4407,7 +4539,7 @@
       const sleepingCard = document.getElementById('sleeping-shift-card');
       const sleepingListEl = document.getElementById('sleeping-shift-list');
       const sleepingCountEl = document.getElementById('sleeping-shift-count');
-      if (slot === 'A') {
+      if (isSleepingCardVisible(slot, dateStr, new Date())) {
         sleepingCard.classList.remove('hidden');
         sleepingCountEl.textContent = todayCellNCount + '人';
         const sleepingStatusOverride = (dateStr > getTodayLocalStr()) ? 'off-work' : '';
@@ -5006,16 +5138,11 @@
     /* DutyList 多選高亮狀態：rowIdx 為 tbody 行序；colIdx 為表格欄序（2=上日，3-9=星期一至日，10=下一） */
     const rosterHighlightedRowIdxs = new Set();
     const rosterHighlightedColIdxs = new Set();
-    /* 已確認儲存的更改格（紅框保留至重新整理頁面；未儲存更改則由 pendingRosterChanges 標示） */
-    const rosterConfirmedChangedCellKeys = new Set();
-
-    function rosterChangedCellKey(mondayStr, rowIdx, dayIdx) {
-      return `${mondayStr}|${rowIdx}|${dayIdx}`;
-    }
-
-    function isRosterCellChanged(mondayStr, rowIdx, dayIdx) {
+    /* 已確認儲存的更改格：紅框記錄存本機（rosterChangedCells），
+       重新整理／更新 index 版本後仍顯示；未儲存更改則由 pendingRosterChanges 標示 */
+    function isRosterCellChanged(mondayStr, rowIdx, dayIdx, name) {
       return isCellPendingDirty(mondayStr, rowIdx, dayIdx) ||
-        rosterConfirmedChangedCellKeys.has(rosterChangedCellKey(mondayStr, rowIdx, dayIdx));
+        isPersistedRosterCellChanged(mondayStr, rowIdx, dayIdx, name || '');
     }
 
     function applyRosterHighlight() {
@@ -5128,8 +5255,19 @@
     function confirmAndSavePendingRosterChanges() {
       if (appState.pendingRosterChanges.length === 0) return;
       recordPendingJsEdits(appState.pendingRosterChanges);
+      const jsWeeksForBase = normalizedJsWeeks();
       appState.pendingRosterChanges.forEach(chg => {
-        rosterConfirmedChangedCellKeys.add(rosterChangedCellKey(chg.monday, chg.rowIdx, chg.dayIdx));
+        const weekObj = appState.weeks[chg.monday];
+        const rowName = weekObj && weekObj.rows[chg.rowIdx] ? (weekObj.rows[chg.rowIdx].name || '') : '';
+        const jsWeek = jsWeeksForBase[chg.monday];
+        const baseCode = (jsWeek && jsWeek.rows[chg.rowIdx])
+          ? (jsWeek.rows[chg.rowIdx].duties[chg.dayIdx] || '')
+          : chg.oldCode;
+        // 改返原更會自動移除紅框（remember 內以 baseCode 判斷）
+        rememberRosterChangedCell({
+          monday: chg.monday, rowIdx: chg.rowIdx, dayIdx: chg.dayIdx,
+          name: rowName, baseCode, newCode: chg.newCode
+        });
       });
       appState.pendingRosterChanges = [];
       updatePendingChangesBannerUI();
@@ -5487,6 +5625,7 @@
         const thEl = document.getElementById(`th-day-${i}`);
         if (thEl) {
           thEl.innerHTML = `${wNames[i]}<br><span style="font-size:9px;font-weight:700;">${formatDateToDdMm(dStr)}</span>`;
+          thEl.classList.toggle('roster-today-header', dStr === getTodayLocalStr());
         }
       }
 
@@ -5496,6 +5635,7 @@
       const thPrevSun = document.getElementById('th-prev-sun');
       if (thPrevSun) {
         thPrevSun.innerHTML = `上日<br><span style="font-size:9px;font-weight:700;">${formatDateToDdMm(prevSunDateStr)}</span>`;
+        thPrevSun.classList.toggle('roster-today-header', prevSunDateStr === getTodayLocalStr());
       }
 
       const nextMonDateStr = addDaysToDateStr(weekObj.monday, 7);
@@ -5503,22 +5643,29 @@
       const thNextMon = document.getElementById('th-next-mon');
       if (thNextMon) {
         thNextMon.innerHTML = `下一<br><span style="font-size:9px;font-weight:700;">${formatDateToDdMm(nextMonDateStr)}</span>`;
+        thNextMon.classList.toggle('roster-today-header', nextMonDateStr === getTodayLocalStr());
       }
 
       tbody.innerHTML = weekObj.rows.map((r, rIdx) => {
         const cleanRName = normalizeStaffNameForMatch(r.name);
         let prevSunVal = '';
+        let prevSunChanged = false;
         if (prevWeek) {
-          const pr = prevWeek.rows.find(x => normalizeStaffNameForMatch(x.name) === cleanRName);
+          const prIdx = prevWeek.rows.findIndex(x => normalizeStaffNameForMatch(x.name) === cleanRName);
+          const pr = prIdx >= 0 ? prevWeek.rows[prIdx] : null;
           if (pr) {
             prevSunVal = getEffectiveDutyWithPuSlSub(prevSunDateStr, cleanRName).code || sanitizeTwoLetterDutyCode(pr.duties[6] || '');
+            prevSunChanged = isRosterCellChanged(prevMon, prIdx, 6, pr.name || '');
           }
         }
         let nextMonVal = '';
+        let nextMonChanged = false;
         if (nextWeek) {
-          const nr = nextWeek.rows.find(x => normalizeStaffNameForMatch(x.name) === cleanRName);
+          const nrIdx = nextWeek.rows.findIndex(x => normalizeStaffNameForMatch(x.name) === cleanRName);
+          const nr = nrIdx >= 0 ? nextWeek.rows[nrIdx] : null;
           if (nr) {
             nextMonVal = getEffectiveDutyWithPuSlSub(nextMonDateStr, cleanRName).code || sanitizeTwoLetterDutyCode(nr.duties[0] || '');
+            nextMonChanged = isRosterCellChanged(nextMonDateStr, nrIdx, 0, nr.name || '');
           }
         }
 
@@ -5529,7 +5676,7 @@
 
         const dayCellsHtml = r.duties.map((d, dIdx) => {
           const cellDateStr = addDaysToDateStr(weekObj.monday, dIdx);
-          const isChanged = isRosterCellChanged(weekObj.monday, rIdx, dIdx);
+          const isChanged = isRosterCellChanged(weekObj.monday, rIdx, dIdx, r.name || '');
 
           const rawVal = sanitizeTwoLetterDutyCode(d);
           const effInfo = getEffectiveDutyWithPuSlSub(cellDateStr, cleanRName);
@@ -5551,9 +5698,9 @@
           <tr class="${isFullAlWeek ? 'al-full-week-row' : ''}">
             <td class="roster-col-idx roster-row-number" onclick="toggleRosterRowHighlight(${rIdx})" title="點按多選高亮全列，再點一次取消">${r.row || rIdx + 1}</td>
             <td class="roster-col-name">${waNameLink}</td>
-            <td class="col-edge duty-font ${isSlDutyCode(prevSunVal) ? 'sl-duty-cell' : ''}"><span class="cell-pill ${isSlDutyCode(prevSunVal) ? 'st-sl' : getDutyBadgeClass(prevSunVal)}">${prevSunVal || '-'}</span></td>
+            <td class="col-edge duty-font ${isSlDutyCode(prevSunVal) ? 'sl-duty-cell' : ''} ${prevSunChanged ? 'changed-duty-cell' : ''}" ${prevSunChanged ? 'title="已更改更期"' : ''}><span class="cell-pill ${isSlDutyCode(prevSunVal) ? 'st-sl' : getDutyBadgeClass(prevSunVal)}">${prevSunVal || '-'}</span></td>
             ${dayCellsHtml}
-            <td class="col-edge duty-font ${isSlDutyCode(nextMonVal) ? 'sl-duty-cell' : ''}"><span class="cell-pill ${isSlDutyCode(nextMonVal) ? 'st-sl' : getDutyBadgeClass(nextMonVal)}">${nextMonVal || '-'}</span></td>
+            <td class="col-edge duty-font ${isSlDutyCode(nextMonVal) ? 'sl-duty-cell' : ''} ${nextMonChanged ? 'changed-duty-cell' : ''}" ${nextMonChanged ? 'title="已更改更期"' : ''}><span class="cell-pill ${isSlDutyCode(nextMonVal) ? 'st-sl' : getDutyBadgeClass(nextMonVal)}">${nextMonVal || '-'}</span></td>
           </tr>
         `;
       }).join('');
@@ -5887,9 +6034,6 @@
       const targetDateStr = appState.predictTargetDate || getTodayLocalStr();
       const targetStaffName = appState.predictSelectedStaffName || '';
 
-      document.getElementById('locked-current-week-label').textContent =
-        `基準更期週期：${ANCHOR_BASE_MONDAY}（第 1 行黃詩琪 … 第 15 行謝小曼 → 第 16 行侯嘉敏 … 第 21 行黃雅倩）`;
-
       const targetMon = getMondayOfDate(targetDateStr);
       const targetDateObj = parseLocalDate(targetDateStr);
       const targetDayIdx = (targetDateObj.getDay() + 6) % 7;
@@ -6046,7 +6190,7 @@
     }
 
 
-    /* 向下快速拉動返回 watch 主頁（v2026-12-25-1416）
+    /* 向下快速拉動返回 watch 主頁（v2026-12-27-1133）
        只在頁面頂部（scrollY<=2）快速下拉（dy>=90、450ms 內、垂直主導）觸發；
        正常捲動、已捲離頂部、表格橫滑、modal 開啟或有未儲存編輯時不觸發。 */
     function pullDownHomeOk(dx, dy, dtMs, startScrollY) {
@@ -6104,6 +6248,6 @@
 
     window.addEventListener('DOMContentLoaded', initApp);
   </script>
-  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-25-1416</div>
+  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-27-1133</div>
 </body>
 </html>
