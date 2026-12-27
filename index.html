@@ -226,6 +226,10 @@
     .pill-count {
       background: #fff; color: #0f172a; font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 99px; margin-left: 4px;
     }
+    /* OnDuty 人數不足：A／P 少過 4、中更 0、N 少過 2，總計人數紅色顯示 */
+    .pill-count.pill-count-low {
+      background: #dc2626; color: #fff;
+    }
     .pill-warn {
       background: #fef3c7; color: #92400e; font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 4px; margin-left: 4px;
     }
@@ -927,7 +931,6 @@
     }
 
     .predict-top-grid { display: grid; grid-template-columns: 1fr; gap: 8px; background: #f0fdfa; padding: 8px; border-radius: 10px; border: 1px solid #99f6e4; }
-    @media (min-width: 640px) { .predict-top-grid { grid-template-columns: 1fr 1fr; } }
     .cal-box { background: #fff; border: 1px solid #5eead4; border-radius: 8px; padding: 6px; touch-action: pan-y; }
     .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; font-size: 11px; }
     .cal-cell { padding: 3px 1px; border-radius: 4px; cursor: pointer; border: 1px solid transparent; background: #f8fafc; }
@@ -985,6 +988,50 @@
     }
     .modal-body { padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
     .modal-foot { background: #f1f5f9; padding: 8px 12px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 6px; }
+    /* DutyList 更改更期彈窗：內容內捲，套用自訂固定底部 */
+    #duty-picker-modal { padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+    #duty-picker-modal .modal-box {
+      width: min(500px, calc(100vw - 16px));
+      max-height: 90vh;
+      max-height: 90dvh;
+    }
+    #duty-picker-modal .modal-head { flex: 0 0 auto; }
+    #duty-picker-modal .modal-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+    #duty-picker-modal .duty-picker-foot {
+      position: sticky;
+      bottom: 0;
+      z-index: 2;
+      flex: 0 0 auto;
+      align-items: center;
+      justify-content: stretch;
+      padding-bottom: max(8px, env(safe-area-inset-bottom));
+      box-shadow: 0 -4px 12px rgba(15,23,42,0.08);
+    }
+    #duty-picker-modal .duty-picker-foot .input-box {
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 40px;
+      font-size: 16px;
+    }
+    #duty-picker-modal .duty-picker-foot .btn-sm {
+      flex: 0 0 auto;
+      min-height: 40px;
+      white-space: nowrap;
+    }
+    @media (max-width: 420px) {
+      #duty-picker-modal { padding: 6px; }
+      #duty-picker-modal .modal-box { width: calc(100vw - 12px); max-height: 94vh; max-height: 94dvh; border-radius: 12px; }
+      #duty-picker-modal .modal-head { padding: 8px 10px; }
+      #duty-picker-modal .modal-body { padding: 8px; }
+      #duty-picker-modal .duty-picker-foot { padding: 7px; gap: 5px; }
+      #duty-picker-modal .duty-picker-foot .btn-sm { padding-left: 8px; padding-right: 8px; }
+    }
     .alarm-banner {
       background: #f59e0b; color: #0f172a; padding: 10px 12px; font-weight: 700;
       display: flex; align-items: center; justify-content: space-between; animation: pulseBg 1s infinite alternate;
@@ -1038,7 +1085,7 @@
 
   <main>
     <!-- ==================== 分頁 1：OnDuty ==================== -->
-    <section id="view-today" style="display:flex;flex-direction:column;gap:8px;touch-action:pan-y;">
+    <section id="view-today" style="display:flex;flex-direction:column;gap:8px;touch-action:pan-y;min-height:calc(100dvh - 110px);">
       <div class="card card-pad" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
         <div class="onduty-top-aligned-grid">
           <div class="flex-center">
@@ -1111,7 +1158,7 @@
         </div>
 
         <!-- 右欄：下一更期卡片 -->
-        <div class="card">
+        <div class="card" id="next-shift-card">
           <div class="panel-head bg-slate">
             <div style="display:flex;align-items:center;flex-wrap:wrap;">
               <span id="next-shift-title">P Duty</span>
@@ -1163,6 +1210,8 @@
           </div>
         </div>
       </div>
+      <!-- 大夫/姑娘卡下方空白位置亦可滑動轉更 -->
+      <div id="onduty-blank-swipe-area" style="flex:1 1 auto;min-height:140px;"></div>
     </section>
 
     <!-- ==================== 分頁 2：DutyList ==================== -->
@@ -1241,17 +1290,6 @@
           </div>
 
           <div class="predict-top-grid">
-            <div>
-              <div class="toolbar" style="margin-bottom:4px;">
-                <label style="font-weight:700;color:#115e59;">選擇同事姓名（按姓氏筆畫排序 · 3×7）</label>
-                <span id="predict-selected-row-pill" style="font-size:10px;background:#ccfbf1;color:#115e59;padding:1px 6px;border-radius:4px;font-weight:800;">未選擇同事</span>
-              </div>
-              <div id="predict-staff-cards-grid" class="staff-grid-3x7"></div>
-              <div id="reserve-row-notice" class="hidden" style="margin-top:6px;padding:6px 8px;background:#fef3c7;border:1px solid #fcd34d;border-radius:6px;color:#92400e;font-size:11px;font-weight:700;">
-                此同事於該週屬第 18–21 行（替假更期），已嚴格依 21 行規律樣本表或 DutyList 實際更期顯示。
-              </div>
-            </div>
-
             <div id="predict-cal-swipe-box" class="cal-box">
               <div class="toolbar" style="margin-bottom:4px;">
                 <button onclick="changePredictCalendarMonth(-1)" class="btn-sm" style="padding:2px 6px;">&lt;</button>
@@ -1263,6 +1301,17 @@
               </div>
               <div id="predict-cal-days-grid" class="cal-grid"></div>
             </div>
+            <div>
+              <div class="toolbar" style="margin-bottom:4px;">
+                <label style="font-weight:700;color:#115e59;">選擇同事姓名（按姓氏筆畫排序 · 3×7）</label>
+                <span id="predict-selected-row-pill" style="font-size:10px;background:#ccfbf1;color:#115e59;padding:1px 6px;border-radius:4px;font-weight:800;">未選擇同事</span>
+              </div>
+              <div id="predict-staff-cards-grid" class="staff-grid-3x7"></div>
+              <div id="reserve-row-notice" class="hidden" style="margin-top:6px;padding:6px 8px;background:#fef3c7;border:1px solid #fcd34d;border-radius:6px;color:#92400e;font-size:11px;font-weight:700;">
+                此同事於該週屬第 18–21 行（替假更期），已嚴格依 21 行規律樣本表或 DutyList 實際更期顯示。
+              </div>
+            </div>
+
           </div>
         </div>
 
@@ -1471,7 +1520,7 @@
 
   <!-- ==================== 彈窗 5：DutyList 格子更改或調更 ==================== -->
   <div id="duty-picker-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeDutyPickerModal()">
-    <div class="modal-box" style="max-width:500px;" onclick="event.stopPropagation()">
+    <div class="modal-box" onclick="event.stopPropagation()">
       <div class="modal-head">
         <span id="duty-picker-title">更改或調更</span>
         <button onclick="closeDutyPickerModal()" style="background:none;color:#fff;font-size:20px;">&times;</button>
@@ -1518,10 +1567,11 @@
           </div>
         </div>
 
-        <div class="flex-row" style="padding-top:4px;border-top:1px solid #e2e8f0;">
-          <input type="text" id="duty-picker-custom-input" placeholder="自訂更期代碼（如 Pa / Pe / Ec / Ed / SL/Pa / 11-8）" class="input-box" style="flex:1;" />
-          <button type="button" onclick="applyCustomDutyFromPicker()" class="btn-sm btn-teal">套用自訂</button>
-        </div>
+      </div>
+      <div class="modal-foot duty-picker-foot">
+        <input type="text" id="duty-picker-custom-input" placeholder="自訂更期（如 Pa / SL/Pa / 11-8）" class="input-box" />
+        <button type="button" onclick="applyCustomDutyFromPicker()" class="btn-sm btn-teal">套用自訂</button>
+        <button type="button" onclick="closeDutyPickerModal()" class="btn-sm">取消</button>
       </div>
     </div>
   </div>
@@ -3952,6 +4002,19 @@
         if (last === 'N') return 'Na';
         return last;
       }
+      if (c.includes('+')) {
+        // 組合更（如 C+E、c+e）：顯示照原寫法，規格／缺位判斷取可對應更別的一段
+        const comboParts = c.split('+').map(x => x.trim()).filter(Boolean);
+        for (const part of comboParts) {
+          const u = part.toUpperCase();
+          if (u === 'E') return 'Ed';
+          if (u === 'A') return 'Aa';
+          if (u === 'P') return 'Pa';
+          if (u === 'N') return 'Na';
+          if (['AA','AC','AD','AE','PA','PE','PU','EC','ED','PD','NA','NE'].includes(u)) return sanitizeTwoLetterDutyCode(part);
+        }
+        return c;
+      }
       if (c === '11-8' || c === '11/8') return '11/8';
       if (c === '9-6' || c === '9/5') return '9/5';
       if (c === 'A' || c === 'Aa') return 'Aa';
@@ -3995,31 +4058,57 @@
     function dutyCodeParts(code) {
       const c = unwrapBracketDuty(sanitizeTwoLetterDutyCode(code || ''));
       if (!c) return [];
-      return c.split('/').map(part => unwrapBracketDuty(part.trim())).filter(Boolean);
+      return c.split(/[/+]/).map(part => unwrapBracketDuty(part.trim())).filter(Boolean);
+    }
+
+    // 組合更分卡只看「+」前主更：Ac+e→A Duty、Pc+e→P Duty；「+」後字母只係崗位覆蓋，唔決定入邊張卡。
+    // 主更本身無更別（如 C+E、c+e）先至睇各段字母入卡（E→P Duty、A→A Duty、N→N Duty），大小寫不拘；
+    // 非組合更照舊只認大寫開頭（小寫 a／p 不入卡）。
+    function dutyPartFirstLetter(code, part) {
+      const raw = unwrapBracketDuty(sanitizeTwoLetterDutyCode(code || ''));
+      return raw.includes('+') ? part.charAt(0).toUpperCase() : part.charAt(0);
+    }
+
+    function dutyClassificationParts(code) {
+      const raw = unwrapBracketDuty(sanitizeTwoLetterDutyCode(code || ''));
+      if (!raw.includes('+')) return dutyCodeParts(raw);
+      const baseParts = dutyCodeParts(raw.split('+')[0]);
+      const baseHasShift = baseParts.some(part =>
+        ['A', 'P', 'E'].includes(part.charAt(0)) || ['NA', 'NE', 'N'].includes(part.toUpperCase()));
+      return baseHasShift ? baseParts : dutyCodeParts(raw);
     }
 
     function isMorningACode(code) {
       const c = unwrapBracketDuty(sanitizeTwoLetterDutyCode(code || ''));
       if (!c || isLeaveOrOffCode(c) || isMidShiftCode(c)) return false;
-      return dutyCodeParts(c).some(part => part.charAt(0) === 'A' && !isLeaveOrOffCode(part));
+      return dutyClassificationParts(c).some(part => dutyPartFirstLetter(c, part) === 'A' && !isLeaveOrOffCode(part));
     }
 
     function isAfternoonPCode(code) {
       const c = unwrapBracketDuty(sanitizeTwoLetterDutyCode(code || ''));
       if (!c || isLeaveOrOffCode(c) || isMidShiftCode(c)) return false;
-      return dutyCodeParts(c).some(part => (part.charAt(0) === 'P' || part.charAt(0) === 'E') && !isLeaveOrOffCode(part));
+      return dutyClassificationParts(c).some(part => (dutyPartFirstLetter(c, part) === 'P' || dutyPartFirstLetter(c, part) === 'E') && !isLeaveOrOffCode(part));
     }
 
     function isNightNCode(code) {
       const c = unwrapBracketDuty(code);
       if (!c || isLeaveOrOffCode(c) || isMidShiftCode(c)) return false;
-      const upper = c.toUpperCase();
-      if (upper === 'NA' || upper === 'NE' || upper === 'N') return true;
-      if (c.includes('/')) {
-        const parts = c.split('/').map(s => s.trim().toUpperCase());
-        return parts.some(p => ['NA', 'NE', 'N'].includes(p));
-      }
+      return dutyClassificationParts(c).some(part => ['NA', 'NE', 'N'].includes(part.toUpperCase()));
+    }
+
+    // OnDuty 卡片人數不足判斷：A／P 少過 4 人、中更等於 0 人、N 少過 2 人
+    function isOnDutyCountLow(shiftType, count) {
+      if (shiftType === 'A' || shiftType === 'P') return count < 4;
+      if (shiftType === 'M') return count === 0;
+      if (shiftType === 'N') return count < 2;
       return false;
+    }
+
+    function setOnDutyCountBadge(elId, count, shiftType) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      el.textContent = count + '人';
+      el.classList.toggle('pill-count-low', isOnDutyCountLow(shiftType, count));
     }
 
     function getDutyBadgeClass(code) {
@@ -4049,7 +4138,11 @@
         if (!rawCode || rawCode.includes('[') || rawCode.includes(']')) return;
         if (isLeaveOrOffCode(rawCode) || /^SL\//i.test(rawCode)) return;
         if (isMidShiftCode(rawCode)) { midCount++; return; }
-        const first = rawCode.charAt(0).toUpperCase();
+        let first = rawCode.charAt(0).toUpperCase();
+        if (rawCode.includes('+')) {
+          const mapped = rawCode.split('+').map(x => x.trim().charAt(0).toUpperCase()).find(ch => ['A', 'P', 'E', 'N'].includes(ch));
+          first = mapped || first;
+        }
         if (first === 'A') aCount++;
         else if (first === 'P' || first === 'E') pCount++;
         else if (first === 'N') nCount++;
@@ -4126,27 +4219,78 @@
 
     function initSwipeGestureOnTodayView() {
       const swipeZone = document.getElementById('view-today');
-      if (!swipeZone) return;
-      let startX = 0, startY = 0;
+      if (!swipeZone || swipeZone.dataset.swipeInit === '1') return;
+      swipeZone.dataset.swipeInit = '1';
+      let startX = 0, startY = 0, tracking = false, lock = '', fired = false, suppressClickUntil = 0;
 
-      swipeZone.addEventListener('touchstart', e => {
-        if (!e.touches || e.touches.length !== 1) return;
-        startX = e.touches[0].clientX;
-        startY = e.touches[0].clientY;
-      }, { passive: true });
-
-      swipeZone.addEventListener('touchend', e => {
-        if (!e.changedTouches || e.changedTouches.length !== 1) return;
-        const dx = e.changedTouches[0].clientX - startX;
-        const dy = e.changedTouches[0].clientY - startY;
-        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) {
-          if (dx < 0) {
-            cycleShiftSlotBySwipe(1);
-          } else {
-            cycleShiftSlotBySwipe(-1);
+      function swipeBlocked(target) {
+        if (!target || !target.closest) return false;
+        if (target.closest('input, select, textarea, [contenteditable="true"]')) return true;
+        if (document.querySelector('.modal-backdrop:not(.hidden)')) return true;
+        // 橫向可捲動區保留自己捲動，不觸發切換更別
+        let el = target;
+        while (el && el !== swipeZone) {
+          if (el.scrollWidth > el.clientWidth + 4) {
+            const ox = window.getComputedStyle ? getComputedStyle(el).overflowX : '';
+            if (ox === 'auto' || ox === 'scroll') return true;
+          }
+          el = el.parentElement;
+        }
+        return false;
+      }
+      function begin(x, y, target) {
+        if (swipeBlocked(target)) { tracking = false; return; }
+        startX = x; startY = y; tracking = true; lock = ''; fired = false;
+      }
+      function move(x, y, e) {
+        if (!tracking || fired) return;
+        const dx = x - startX, dy = y - startY;
+        if (!lock) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) < 12) return;
+          lock = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'h' : 'v';
+        }
+        if (lock !== 'h') return;
+        if (e && e.cancelable) e.preventDefault();
+        // 拖動途中即觸發，不等放手（watchOS 原生捲動不會搶走手勢）
+        if (Math.abs(dx) >= 50) {
+          fired = true;
+          suppressClickUntil = Date.now() + 600;
+          cycleShiftSlotBySwipe(dx < 0 ? 1 : -1);
+        }
+      }
+      function end(x, y) {
+        if (tracking && !fired && lock === 'h') {
+          const dx = x - startX, dy = y - startY;
+          if (Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            suppressClickUntil = Date.now() + 600;
+            cycleShiftSlotBySwipe(dx < 0 ? 1 : -1);
           }
         }
+        tracking = false; lock = '';
+      }
+
+      swipeZone.addEventListener('touchstart', e => {
+        if (!e.touches || e.touches.length !== 1) { tracking = false; return; }
+        begin(e.touches[0].clientX, e.touches[0].clientY, e.target);
       }, { passive: true });
+      swipeZone.addEventListener('touchmove', e => {
+        if (!e.touches || e.touches.length !== 1) { tracking = false; return; }
+        move(e.touches[0].clientX, e.touches[0].clientY, e);
+      }, { passive: false });
+      swipeZone.addEventListener('touchend', e => {
+        if (e.changedTouches && e.changedTouches.length === 1) end(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+        else tracking = false;
+      }, { passive: true });
+      swipeZone.addEventListener('touchcancel', () => { tracking = false; lock = ''; }, { passive: true });
+
+      let mouseDown = false;
+      swipeZone.addEventListener('mousedown', e => { mouseDown = true; begin(e.clientX, e.clientY, e.target); });
+      swipeZone.addEventListener('mousemove', e => { if (mouseDown) move(e.clientX, e.clientY, e); });
+      swipeZone.addEventListener('mouseup', e => { if (mouseDown) end(e.clientX, e.clientY); mouseDown = false; });
+      swipeZone.addEventListener('mouseleave', () => { mouseDown = false; tracking = false; });
+      swipeZone.addEventListener('click', e => {
+        if (Date.now() < suppressClickUntil) { e.preventDefault(); e.stopPropagation(); }
+      }, true);
     }
 
     function renderPersonCardHTML(p, badgeClass, slotTargetDateStr, isTonightNextNight = false, isCardDisabled = false, statusOverride = '') {
@@ -4232,12 +4376,53 @@
 
     function padDutyCardsWithMissingSlots(workingStaffList, requiredCoreCodes, allDayRoster) {
       const displayList = workingStaffList.map(p => ({ ...p, isDisabledEmpty: false }));
-      const presentNormCodes = new Set(
-        workingStaffList.map(p => normalizeDutyCode(p.code) === 'Pd' ? 'Ed' : normalizeDutyCode(p.code))
-      );
+      const presentNormCodes = new Set();
+      workingStaffList.forEach(p => {
+        const rawCode = unwrapBracketDuty(sanitizeTwoLetterDutyCode(p.code || ''));
+        if (!rawCode.includes('+')) {
+          const norm = normalizeDutyCode(p.code);
+          presentNormCodes.add(norm === 'Pd' ? 'Ed' : norm);
+          return;
+        }
+        // 組合更唔可以用 normalizeDutyCode 歸一（Pc+e 會誤變 Ed）：
+        // 只認各段本身係完整標準更碼；崗位覆蓋由下面 presentPostLetters 處理。
+        const parts = rawCode.split('+').map(x => unwrapBracketDuty(x.trim())).filter(Boolean);
+        const hasBase = parts.length > 1 && /^[a-zA-Z][a-z]$/.test(parts[0]);
+        parts.forEach(part => {
+          const u = part.toUpperCase();
+          if (['AA','AC','AD','AE','PA','PE','PU','EC','ED','NA','NE'].includes(u)) presentNormCodes.add(sanitizeTwoLetterDutyCode(part));
+          else if (u === 'PD') presentNormCodes.add('Ed');
+          else if (!hasBase && u === 'E') presentNormCodes.add('Ed');
+          else if (!hasBase && u === 'A') presentNormCodes.add('Aa');
+          else if (!hasBase && u === 'P') presentNormCodes.add('Pa');
+          else if (!hasBase && u === 'N') presentNormCodes.add('Na');
+        });
+      });
+      // 同更已有該小寫崗位字母（例如 C+E／c+e 已佔 c 位、A+C 已佔 c 位）就不用加待補位，
+      // 即使完整更碼不是 Ec／Ac。SL/原更本人不算在崗覆蓋（照舊以灰色 SL 卡顯示）。
+      const presentPostLetters = new Set();
+      workingStaffList.forEach(p => {
+        const raw = unwrapBracketDuty(sanitizeTwoLetterDutyCode(p.code || ''));
+        if (!raw || /^SL\//i.test(raw) || isLeaveOrOffCode(raw)) return;
+        if (!raw.includes('+')) {
+          const norm = normalizeDutyCode(p.code) === 'Pd' ? 'Ed' : normalizeDutyCode(p.code);
+          if (/^[A-Z][a-z]$/.test(norm)) presentPostLetters.add(norm.charAt(1).toLowerCase());
+        }
+        const comboParts = raw.split('+').map(x => unwrapBracketDuty(x.trim())).filter(Boolean);
+        // 主更係兩字母更（Pc+e／Pc+d／Ac+e）時，+ 後字母係同更崗位：
+        // Pc+e 同時覆蓋 c 同 e 崗位（Pe／Ec 都不用待補位），Pc+d 覆蓋 c 同 d。
+        const hasTwoLetterBase = comboParts.length > 1 && /^[a-zA-Z][a-z]$/.test(comboParts[0]);
+        comboParts.forEach(part => {
+          if (/^[a-zA-Z][a-z]$/.test(part)) presentPostLetters.add(part.charAt(1).toLowerCase());
+          else if (/^[acduACDU]$/.test(part)) presentPostLetters.add(part.toLowerCase());
+          else if (/^[eE]$/.test(part)) presentPostLetters.add(hasTwoLetterBase ? 'e' : 'd');
+          // 無兩字母主更嘅 C+E／c+e：c 崗位 + E 更（Ed 崗位 d），Ec/Ed 都不用待補位
+        });
+      });
 
       requiredCoreCodes.forEach(reqCode => {
-        if (!presentNormCodes.has(reqCode)) {
+        const reqPost = reqCode.length > 1 ? reqCode.charAt(1).toLowerCase() : '';
+        if (!presentNormCodes.has(reqCode) && !(reqPost && presentPostLetters.has(reqPost))) {
           const slHolder = (allDayRoster || []).find(p => {
             const raw = unwrapBracketDuty(p.code).toUpperCase();
             if (raw === 'SL') return true;
@@ -4451,6 +4636,18 @@
       return (now.getHours() * 60 + now.getMinutes()) < 600;
     }
 
+    // 回顧過去更期：所選日期已過，或今日該更已完（A 15:48／P 22:30 後；N 更翌朝才完）
+    function isPastOnDutyReview(dateStr, slot, nowDate) {
+      const now = nowDate || new Date();
+      const todayStr = formatLocalDate(now);
+      if (dateStr < todayStr) return true;
+      if (dateStr > todayStr) return false;
+      const mins = now.getHours() * 60 + now.getMinutes();
+      if (slot === 'A') return mins >= 948;
+      if (slot === 'P') return mins >= 1350;
+      return false;
+    }
+
     function renderTodayView() {
       const dateStr = document.getElementById('today-date-picker').value || getEffectiveOnDutyDateStr(new Date());
       const d = parseLocalDate(dateStr);
@@ -4476,6 +4673,7 @@
       const nextDayMorningAStaff = allNextDayStaff.filter(p => isMorningACode(p.code));
 
       const slot = appState.selectedSlot;
+      const isPastReview = isPastOnDutyReview(dateStr, slot, new Date());
 
       let leftList = [], rightList = [], leftTitle = '', rightTitle = '', leftBadge = 'teal', rightBadge = 'indigo';
       let leftTargetDate = dateStr;
@@ -4518,7 +4716,9 @@
           leftTargetDate = dateStr;
         } else {
           leftList = nextDayCellNStaff;
-          leftTitle = `N Duty（今晚22:30開工 · 明日${formatDateToDdMm(nextDateStr)}格）`;
+          leftTitle = isPastReview
+            ? `N Duty（${formatDateToDdMm(dateStr)} 22:30開工 · 翌日${formatDateToDdMm(nextDateStr)}格）`
+            : `N Duty（今晚22:30開工 · 明日${formatDateToDdMm(nextDateStr)}格）`;
           leftTargetDate = nextDateStr;
         }
         leftBadge = 'indigo';
@@ -4533,7 +4733,7 @@
 
       document.getElementById('current-shift-title').textContent = leftTitle;
       document.getElementById('current-shift-tag').textContent = slot === 'N' ? 'N Duty' : `${slot} Duty`;
-      document.getElementById('current-shift-count').textContent = leftActiveCount + '人';
+      setOnDutyCountBadge('current-shift-count', leftActiveCount, slot);
 
       const leftWarnEl = document.getElementById('current-shift-warn');
       if (leftActiveCount < 2 && leftList.length > 0) {
@@ -4545,7 +4745,7 @@
 
       document.getElementById('next-shift-title').textContent = rightTitle;
       document.getElementById('next-shift-tag').textContent = slot === 'A' ? 'P Duty' : (slot === 'P' ? 'N Duty' : '明早 A');
-      document.getElementById('next-shift-count').textContent = rightActiveCount + '人';
+      setOnDutyCountBadge('next-shift-count', rightActiveCount, slot === 'A' ? 'P' : (slot === 'P' ? 'N' : 'A'));
 
       const rightWarnEl = document.getElementById('next-shift-warn');
       if (rightActiveCount < 2 && rightList.length > 0) {
@@ -4555,14 +4755,19 @@
         rightWarnEl.classList.add('hidden');
       }
 
-      document.getElementById('mid-shift-count').textContent = midActiveCount + '人';
-      // N Duty 不顯示中更卡片（A / P Duty 照常顯示）
+      setOnDutyCountBadge('mid-shift-count', midActiveCount, 'M');
+      // 回顧過去更期：左欄只顯示所選更別（右欄下一更隱藏、左欄全闊），
+      // 但 A／P 回顧要加中更卡，每更都要加同更大夫／姑娘 Duty 卡
+      document.getElementById('next-shift-card').classList.toggle('hidden', isPastReview);
+      document.getElementById('onduty-shift-cards-grid').style.gridTemplateColumns = isPastReview ? '1fr' : '';
+      document.getElementById('medical-staff-duty-card').classList.remove('hidden');
+      // N Duty 不顯示中更卡片（A / P Duty 照常顯示，包括回顧過去）
       document.getElementById('mid-shift-card').classList.toggle('hidden', slot === 'N');
 
       const sleepingCard = document.getElementById('sleeping-shift-card');
       const sleepingListEl = document.getElementById('sleeping-shift-list');
       const sleepingCountEl = document.getElementById('sleeping-shift-count');
-      if (isSleepingCardVisible(slot, dateStr, new Date())) {
+      if (!isPastReview && isSleepingCardVisible(slot, dateStr, new Date())) {
         sleepingCard.classList.remove('hidden');
         sleepingCountEl.textContent = todayCellNCount + '人';
         const sleepingStatusOverride = (dateStr > getTodayLocalStr()) ? 'off-work' : '';
@@ -4590,10 +4795,10 @@
       const seenNames = new Set();
       const activeWorkingStaff = [];
       [
-        ...(slot === 'A' ? todayCellNStaff.map(p => ({ ...p, targetDate: dateStr, isTonightNight: false, isSleepingPreview: dateStr > getTodayLocalStr() })) : []),
+        ...(!isPastReview && slot === 'A' ? todayCellNStaff.map(p => ({ ...p, targetDate: dateStr, isTonightNight: false, isSleepingPreview: dateStr > getTodayLocalStr() })) : []),
         ...leftList.filter(p => !p.isDisabledEmpty).map(p => ({ ...p, targetDate: leftTargetDate, isTonightNight: leftIsTonightNight })),
-        ...midStaff.map(p => ({ ...p, targetDate: dateStr, isTonightNight: false })),
-        ...rightList.filter(p => !p.isDisabledEmpty).map(p => ({ ...p, targetDate: rightTargetDate, isTonightNight: rightIsTonightNight }))
+        ...(slot !== 'N' ? midStaff.map(p => ({ ...p, targetDate: dateStr, isTonightNight: false })) : []),
+        ...(!isPastReview ? rightList.filter(p => !p.isDisabledEmpty).map(p => ({ ...p, targetDate: rightTargetDate, isTonightNight: rightIsTonightNight })) : [])
       ].forEach(p => {
         if (!seenNames.has(p.name)) {
           seenNames.add(p.name);
@@ -5833,8 +6038,14 @@
     }
 
     function selectPredictStaff(staffName, baseRow) {
-      appState.predictSelectedStaffName = staffName;
-      appState.predictSelectedBaseRow = baseRow;
+      // 再點按已選同事取消選擇，回到未選擇狀態
+      if (appState.predictSelectedStaffName === staffName) {
+        appState.predictSelectedStaffName = '';
+        appState.predictSelectedBaseRow = 0;
+      } else {
+        appState.predictSelectedStaffName = staffName;
+        appState.predictSelectedBaseRow = baseRow;
+      }
       renderPredictStaffCardsGrid();
       runRowCyclePrediction(false);
     }
@@ -6221,6 +6432,6 @@
 
     window.addEventListener('DOMContentLoaded', initApp);
   </script>
-  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-27-1520</div>
+  <div id="app-version-badge" style="position:fixed;right:6px;bottom:6px;z-index:9999;font-size:10px;color:#94a3b8;background:rgba(15,23,42,.55);padding:1px 6px;border-radius:8px;pointer-events:none;">v2026-12-27-1752</div>
 </body>
 </html>
