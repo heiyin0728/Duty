@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>家庭整合月曆 (更期 + 日曆)</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    :root{--teal-dark:#115e59;--teal-main:#0f766e;--bg:#f1f5f9;--border:#cbd5e1;--sub:#64748b}
+    body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang HK","Microsoft JhengHei",sans-serif;background:var(--bg);color:#0f172a;font-size:13px;line-height:1.4;padding-bottom:28px;-webkit-tap-highlight-color:transparent}
+    button,input{font-family:inherit}
+    button{cursor:pointer;border:none;outline:none}
+    .hidden{display:none!important}
+
+    header{background:var(--teal-dark);color:#fff;padding:10px 12px;box-shadow:0 2px 6px rgba(0,0,0,.14)}
+    .header-inner{max-width:960px;margin:auto;display:flex;flex-direction:column;gap:8px}
+    .header-title-row,.header-btn-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+    .dot-live{width:9px;height:9px;border-radius:50%;background:#34d399;flex-shrink:0}
+    .dot-live.syncing{background:#fbbf24;animation:pulseDot .9s infinite alternate}
+    .dot-live.warn{background:#f87171}
+    @keyframes pulseDot{from{opacity:.4}to{opacity:1}}
+    .app-title{font-size:16px;font-weight:800}
+    .status-pill{font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px;background:#134e4a;color:#a7f3d0;border:1px solid #0d9488;white-space:nowrap}
+    .status-pill.warn{background:#78350f;color:#fde68a;border-color:#f59e0b}
+    .hdr-btn{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700}
+    .hdr-btn:active{background:rgba(255,255,255,.26)}
+
+    main{max-width:960px;margin:auto;padding:8px;display:flex;flex-direction:column;gap:8px}
+    .card{background:#fff;border-radius:12px;border:1px solid var(--border);box-shadow:0 1px 3px rgba(0,0,0,.04);overflow:hidden}
+    .control-card{padding:10px;display:flex;flex-direction:column;gap:8px}
+    .nav-bar-row{display:flex;align-items:center;justify-content:space-between;gap:5px}
+    .nav-btn{background:#f8fafc;color:#1e293b;border:1px solid #cbd5e1;border-radius:8px;padding:5px 8px;font-size:12px;font-weight:700;white-space:nowrap;flex-shrink:0}
+    .nav-btn:active{background:#e2e8f0}
+    .today-btn{background:#ecfdf5;color:#065f46;border-color:#6ee7b7}
+    .month-label{font-size:15px;font-weight:800;cursor:pointer;padding:2px 4px;border-radius:6px;white-space:nowrap}
+    .month-label:hover{background:#f1f5f9}
+    .search-box{flex:1;min-width:68px;max-width:150px;height:30px;border:1px solid #cbd5e1;border-radius:8px;padding:0 8px;font-size:12px}
+    .search-box:focus{outline:none;border-color:#0d9488;background:#f0fdfa}
+
+    .filter-chips-wrap{display:flex;flex-wrap:wrap;gap:6px}
+    .layer-chip{padding:4px 9px;border-radius:999px;font-size:11.5px;font-weight:800;border:1.5px solid transparent;transition:opacity .15s}
+    .layer-chip.inactive{opacity:.4;filter:grayscale(.45)}
+    .chip-husband-duty{background:#ccfbf1;color:#115e59;border-color:#5eead4}
+    .chip-wife-duty{background:#ffe4e6;color:#be123c;border-color:#fda4af}
+    .chip-baby-cal{background:#fef3c7;color:#92400e;border-color:#fcd34d}
+    .chip-wife-cal{background:#f3e8ff;color:#6b21a8;border-color:#d8b4fe}
+    .chip-husband-cal{background:#dbeafe;color:#1e40af;border-color:#93c5fd}
+
+    .sync-meta-row{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--sub);font-weight:600;gap:6px}
+
+    .calendar-card{touch-action:pan-y;user-select:none}
+    .weekday-header{display:grid;grid-template-columns:repeat(7,1fr);background:#f8fafc;border-bottom:1px solid var(--border);text-align:center;font-weight:800;font-size:12px;color:#334155}
+    .weekday-header div{padding:7px 2px}
+    .weekday-header div:last-child{color:#be123c}
+    .days-grid{display:grid;grid-template-columns:repeat(7,1fr);background:#e2e8f0;gap:1px}
+    .day-cell{background:#fff;min-height:86px;padding:3px 2px 4px;display:flex;flex-direction:column;gap:2px;cursor:pointer;overflow:hidden}
+    @media(min-width:640px){.day-cell{min-height:108px;padding:5px 4px;gap:3px}.ev-tag{font-size:10.5px!important;padding:2px 4px!important}}
+    .day-cell:hover{background:#f8fafc}
+    .day-cell.other-month{background:#f8fafc;opacity:.52}
+    .day-cell.is-today{background:#f0fdfa;box-shadow:inset 0 0 0 2px #0d9488}
+    .day-cell.is-holiday{background:#fffafb}
+    .day-cell.search-dim{opacity:.25}
+    .day-cell.search-hit{box-shadow:inset 0 0 0 2px #f59e0b;background:#fffbeb}
+
+    .day-top{display:flex;justify-content:space-between;align-items:center;padding:0 2px;margin-bottom:1px}
+    .day-num{font-size:11.5px;font-weight:800;color:#1e293b;line-height:1.2}
+    .is-today .day-num{background:#0f766e;color:#fff;padding:0 5px;border-radius:99px}
+    .is-sunday .day-num,.is-holiday .day-num{color:#be123c}
+    .is-today.is-sunday .day-num,.is-today.is-holiday .day-num{color:#fff}
+    .hol-tag{font-size:8.5px;font-weight:800;color:#be123c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:68%}
+
+    .ev-tag{font-size:9.5px;font-weight:800;padding:1px 3px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25;border-left:2.5px solid transparent}
+    .ev-husband-duty{background:#ccfbf1;color:#115e59;border-left-color:#0d9488}
+    .ev-wife-duty{background:#ffe4e6;color:#9f1239;border-left-color:#e11d48}
+    .is-off{opacity:.78;background:#f1f5f9!important;color:#64748b!important;border-left-color:#94a3b8!important}
+    .ev-baby-cal{background:#fef3c7;color:#92400e;border-left-color:#f59e0b}
+    .ev-wife-cal{background:#f3e8ff;color:#6b21a8;border-left-color:#9333ea}
+    .ev-husband-cal{background:#dbeafe;color:#1e40af;border-left-color:#2563eb}
+
+    .modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.72);z-index:50;display:flex;align-items:center;justify-content:center;padding:12px}
+    .modal-box{background:#fff;width:100%;max-width:520px;max-height:88vh;border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.25);display:flex;flex-direction:column;overflow:hidden}
+    .modal-head{background:var(--teal-dark);color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:14px}
+    .modal-body{padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+    .modal-foot{background:#f8fafc;border-top:1px solid #e2e8f0;padding:8px 12px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+    .btn-action{padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;background:#e2e8f0;color:#1e293b}
+    .btn-primary{background:var(--teal-main);color:#fff}
+    .detail-block{border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;background:#f8fafc;display:flex;flex-direction:column;gap:4px}
+    .detail-block-title{font-size:12px;font-weight:800;display:flex;justify-content:space-between;align-items:center}
+    .field-group{display:flex;flex-direction:column;gap:3px}
+    .field-group label{font-size:11px;font-weight:800;color:#334155}
+    .field-input{width:100%;border:1px solid #cbd5e1;border-radius:7px;padding:6px 8px;font-size:12px;color:#0f172a;background:#fff}
+    .status-row{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;font-size:11.5px;gap:6px}
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="header-title-row">
+      <span id="live-dot" class="dot-live"></span>
+      <span class="app-title">家庭整合月曆 (更期 + 日曆)</span>
+      <span id="sync-status-pill" class="status-pill">✅ 已就緒</span>
+    </div>
+    <div class="header-btn-row">
+      <button type="button" class="hdr-btn" onclick="syncAllSources(true)">🔄 立即更新</button>
+      <button type="button" class="hdr-btn" onclick="openSourceModal()">🛰️ 來源狀態</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="card control-card">
+    <div class="nav-bar-row">
+      <button type="button" class="nav-btn" onclick="changeMonth(-1)">◀ 上月</button>
+      <span id="month-title-btn" class="month-label" onclick="openMonthPicker()" title="點擊快速跳轉年月"></span>
+      <input type="month" id="hidden-month-input" class="hidden" onchange="jumpToMonthValue(this.value)" />
+      <button type="button" class="nav-btn" onclick="changeMonth(1)">下月 ▶</button>
+      <button type="button" class="nav-btn today-btn" onclick="jumpToToday()">回今日</button>
+      <input type="search" class="search-box" placeholder="搜尋..." oninput="handleSearchInput(this.value)" />
+    </div>
+
+    <div class="filter-chips-wrap">
+      <button type="button" id="chip-husbandDuty" class="layer-chip chip-husband-duty" onclick="toggleLayer('husbandDuty')">🩺 老公更期 (陳曦彥)</button>
+      <button type="button" id="chip-wifeDuty" class="layer-chip chip-wife-duty" onclick="toggleLayer('wifeDuty')">💉 老婆更期 (丘彩燕)</button>
+      <button type="button" id="chip-babyCal" class="layer-chip chip-baby-cal" onclick="toggleLayer('babyCal')">👶 B 日曆</button>
+      <button type="button" id="chip-wifeCal" class="layer-chip chip-wife-cal" onclick="toggleLayer('wifeCal')">👩 老婆日曆</button>
+      <button type="button" id="chip-husbandCal" class="layer-chip chip-husband-cal" onclick="toggleLayer('husbandCal')">👨 老公日曆</button>
+    </div>
+
+    <div class="sync-meta-row">
+      <span>每日自動同步</span>
+      <span id="last-sync-text">本機預設推算已載入</span>
+    </div>
+  </section>
+
+  <section id="calendar-swipe-area" class="card calendar-card">
+    <div class="weekday-header">
+      <div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div><div>日</div>
+    </div>
+    <div id="calendar-days-grid" class="days-grid"></div>
+  </section>
+</main>
+
+<!-- 單日詳情彈窗 -->
+<div id="day-detail-modal" class="modal-backdrop hidden" onclick="if(event.target===this)closeDayDetailModal()">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-head">
+      <span id="detail-modal-title"></span>
+      <button type="button" onclick="closeDayDetailModal()" style="background:none;color:#fff;font-size:20px">&times;</button>
+    </div>
+    <div id="detail-modal-body" class="modal-body"></div>
+    <div class="modal-foot">
+      <button type="button" class="btn-action btn-primary" onclick="closeDayDetailModal()">關閉</button>
+    </div>
+  </div>
+</div>
+
+<!-- 來源狀態與設定彈窗 -->
+<div id="source-modal" class="modal-backdrop hidden" onclick="if(event.target===this)closeSourceModal()">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-head">
+      <span>🛰️ 資料來源狀態與同步設定</span>
+      <button type="button" onclick="closeSourceModal()" style="background:none;color:#fff;font-size:20px">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div style="font-size:11.5px;background:#f0fdfa;border:1px solid #99f6e4;padding:8px;border-radius:8px">
+        <strong>已內置 5 個專屬來源並啟用每日自動同步：</strong>開啟網頁及每日跨日後自動抽取最新更期與日曆；任何來源暫時離線時仍保留本機快取，月曆秒開不卡死。
+      </div>
+      <div id="source-status-list" style="display:flex;flex-direction:column;gap:5px"></div>
+      <div class="field-group">
+        <label>1. 老公更期 duty-data.js／JSON 網址（抽取所有陳曦彥更期）</label>
+        <input type="url" id="cfg-husband-duty-url" class="field-input" />
+      </div>
+      <div class="field-group">
+        <label>2. 老婆更期 Google 試算表 ID（抽取所有丘彩燕更期）</label>
+        <input type="text" id="cfg-wife-sheet-id" class="field-input" />
+      </div>
+      <div class="field-group">
+        <label>3. 👶 B 日曆 (.ics)</label>
+        <input type="url" id="cfg-baby-ics" class="field-input" />
+      </div>
+      <div class="field-group">
+        <label>4. 👩 老婆日曆 (.ics)</label>
+        <input type="url" id="cfg-wife-ics" class="field-input" />
+      </div>
+      <div class="field-group">
+        <label>5. 👨 老公日曆 (.ics)</label>
+        <input type="url" id="cfg-husband-ics" class="field-input" />
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn-action" onclick="resetDefaultUrls()">還原預設網址</button>
+      <button type="button" class="btn-action" onclick="closeSourceModal()">取消</button>
+      <button type="button" class="btn-action btn-primary" onclick="saveSourceConfigAndSync()">💾 儲存並立即更新</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const DEFAULT_CONFIG = {
+  husbandDutyApiUrl: 'https://duty-sand.vercel.app/duty-data.js',
+  wifeSheetId: '1bdF5k2qUldcHCmJ9kQ50sdie-8MU6ryA_-zxroY00Y8',
+  wifeSheetTabHint: '',
+  babyIcsUrl: 'https://calendar.google.com/calendar/ical/bcb879c4892150d1a8e8851e693036cb2c9ed9931d4e238040f744da5538fa3f%40group.calendar.google.com/private-32b233eb6f406887e3762c2555b4686d/basic.ics',
+  wifeIcsUrl: 'https://calendar.google.com/calendar/ical/3jgb7poes11bn1gt8cl16ld9j8%40group.calendar.google.com/private-e6ee3b4497be995c593ee236f4a9a05b/basic.ics',
+  husbandIcsUrl: 'https://calendar.google.com/calendar/ical/mfmcung97mvbehtii8qcdsrc3o%40group.calendar.google.com/private-c61fe2481600f209928a4f98b436899e/basic.ics',
+  corsProxies: [
+    'https://api.allorigins.win/raw?url=',
+    'https://corsproxy.io/?'
+  ]
+};
+
+const CONFIG_STORAGE_KEY = 'family_cal_config_v3';
+const CACHE_STORAGE_KEY  = 'family_cal_cache_v3';
+const LAYER_STORAGE_KEY  = 'family_cal_layers_v3';
+
+const HK_HOLIDAYS = {
+  '2026-01-01':'元旦','2026-02-17':'年初一','2026-02-18':'年初二','2026-02-19':'年初三',
+  '2026-04-03':'耶穌受難節','2026-04-04':'受難節翌日','2026-04-05':'清明節','2026-04-06':'清明翌日',
+  '2026-05-01':'勞動節','2026-05-24':'佛誕','2026-05-25':'佛誕翌日','2026-06-19':'端午節',
+  '2026-07-01':'回歸紀念日','2026-09-26':'中秋翌日','2026-10-01':'國慶日',
+  '2026-10-18':'重陽節','2026-10-19':'重陽翌日','2026-12-25':'聖誕節','2026-12-26':'聖誕翌日',
+  '2027-01-01':'元旦','2027-02-06':'年初一','2027-02-07':'年初二','2027-02-08':'年初三',
+  '2027-03-26':'耶穌受難節','2027-04-05':'清明節','2027-05-01':'勞動節','2027-05-13':'佛誕',
+  '2027-06-09':'端午節','2027-07-01':'回歸紀念日','2027-09-16':'中秋翌日',
+  '2027-10-01':'國慶日','2027-10-08':'重陽節','2027-12-25':'聖誕節','2027-12-26':'聖誕翌日'
+};
+
+const HUSBAND_DUTY_HOURS = {
+  'Aa':'07:00 - 15:03 (A主區)','Ac':'07:00 - 15:48 (A C區)','Ad':'07:00 - 15:48 (A D區)','Ae':'07:00 - 15:03 (A E區)',
+  '9-6':'09:00 - 17:48 (中更)','11-8':'11:15 - 20:03 (中更)',
+  'Pa':'13:45 - 22:33 (P主區)','Pe':'13:45 - 22:33 (P E區)','Pu':'13:45 - 22:33 (P支援)',
+  'Ec':'14:15 - 23:03 (P C區)','Ed':'14:15 - 23:03 (P D區)',
+  'Na':'22:30 - 次日07:18 (夜更主區)','Ne':'22:30 - 次日07:18 (夜更E區)',
+  'O':'例休','WO':'週休','OW':'補假','AL':'年假','SH':'勞工假','PH':'公眾假期'
+};
+
+const ANCHOR_BASE_MONDAY = '2026-11-16', HUSBAND_BASE_ROW = 4;
+const PATTERN_21_ROWS = [
+  ['SH/替','Ec','Pu','O','WO','Ad','Ae/N'],['Na','O','Ec','11-8','Ad','WO','Ac'],['Aa','Ne','O','SH/替','Pe','Ec','WO'],
+  ['Ad','Aa','Ne','WO','O','SH/替','Pa'],['11-8','WO','Aa','Ne','O','Ac','Pe'],['Ed','SH/替','O','Aa','Ne','WO','Ad'],
+  ['Pa','Ed','SH/替','WO','Aa','Ne','O'],['WO','O','Ad','Ed','11-8','Aa','Ne'],['O','Pa','11-8','Ad','SH/Ac','WO','Aa/N'],
+  ['Ne','O','WO','Pe','Pa','Ed','SH/11-8'],['Ae','Na','O','Pa','Ec','11-8','WO'],['WO','Ae','Na','O','Ed','Pe','Pu'],
+  ['SH/替','11-8','Ae','Na','O','WO','Ec'],['Pe','Pu','SH/替','Ae','Na','O','WO'],['Pu','Pe','Pe','WO','Ae','Na','O'],
+  ['Ac','Ad','Ed','WO','O','Ae','Na'],['O','SH/替','Pa','Pu','Pu','WO','Ed'],['O','Ed','Ac','Ad','Ac','WO','Aa'],
+  ['Ec','Pe','Pe','WO','Ae','Na','O'],['Pa','Ec','Pu','O','WO','Ad','Ae'],['11-8','WO','Aa','Ne','O','Ac','Pe']
+];
+
+const HUSBAND_AL_WEEKS = [
+  ['2026-07-20','2026-07-26'],['2026-07-27','2026-08-02'],['2026-08-31','2026-09-06'],['2026-09-14','2026-09-20'],
+  ['2027-03-29','2027-04-04'],['2027-07-19','2027-07-25'],['2027-08-16','2027-08-22']
+];
+
+const BUILTIN_HUSBAND_ACTUAL = {
+  '2026-12-14':'WO','2026-12-15':'O','2026-12-16':'Ad','2026-12-17':'Ed','2026-12-18':'11-8','2026-12-19':'Aa','2026-12-20':'Ne',
+  '2026-12-21':'O','2026-12-22':'Pa','2026-12-23':'11-8','2026-12-24':'Ad','2026-12-25':'Ed','2026-12-26':'WO','2026-12-27':'Aa'
+};
+
+const state = {
+  viewYear: new Date().getFullYear(),
+  viewMonth: new Date().getMonth(),
+  searchKeyword: '',
+  layers: { husbandDuty: true, wifeDuty: true, babyCal: true, wifeCal: true, husbandCal: true },
+  config: { ...DEFAULT_CONFIG },
+  data: {
+    husbandDutyMap: { ...BUILTIN_HUSBAND_ACTUAL },
+    wifeDutyMap: {},
+    babyEvents: [],
+    wifeEvents: [],
+    husbandEvents: []
+  },
+  sourceStatus: {
+    husbandDuty: { ok: true, label: '準備同步 duty-data.js', count: 0 },
+    wifeDuty:    { ok: false, label: '準備同步 Google Sheet', count: 0 },
+    babyCal:     { ok: false, label: '準備同步 B 日曆', count: 0 },
+    wifeCal:     { ok: false, label: '準備同步老婆日曆', count: 0 },
+    husbandCal:  { ok: false, label: '準備同步老公日曆', count: 0 }
+  },
+  lastSyncTime: '',
+  lastSyncDate: '',
+  isSyncing: false
+};
+
+function parseLocalDate(s) {
+  const [y, m, d] = s.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+function formatLocalDate(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function getTodayStr() { return formatLocalDate(new Date()); }
+function getMondayOfDate(s) {
+  const d = parseLocalDate(s), day = d.getDay();
+  d.setDate(d.getDate() + (day === 0 ? -6 : 1 - day));
+  return formatLocalDate(d);
+}
+function addDays(s, n) {
+  const d = parseLocalDate(s);
+  d.setDate(d.getDate() + n);
+  return formatLocalDate(d);
+}
+function escapeHtml(s) {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function getHusbandDutyForDate(dateStr) {
+  if (state.data.husbandDutyMap[dateStr]) {
+    return { code: state.data.husbandDutyMap[dateStr], source: '雲端/實際' };
+  }
+  const d = parseLocalDate(dateStr), dayIdx = (d.getDay() + 6) % 7;
+  for (const [start, end] of HUSBAND_AL_WEEKS) {
+    if (dateStr >= start && dateStr <= end) {
+      return { code: dayIdx <= 4 ? 'AL' : dayIdx === 5 ? 'WO' : 'O', source: '大假表' };
+    }
+  }
+  const weeksDiff = Math.round((parseLocalDate(getMondayOfDate(dateStr)) - parseLocalDate(ANCHOR_BASE_MONDAY)) / (7 * 864e5));
+  const rowIdx = (((HUSBAND_BASE_ROW - 1 + weeksDiff) % 21) + 21) % 21;
+  return { code: PATTERN_21_ROWS[rowIdx][dayIdx] || '', source: '21行推算' };
+}
+
+function isOffDutyCode(code) {
+  const c = String(code || '').replace(/[\[\]]/g, '').trim().toUpperCase();
+  return !c || ['O', 'WO', 'OW', 'AL', 'SH', 'PH', 'SL', 'DO', 'EO', 'DO®', 'EO®', 'SD'].includes(c)
+    || c.startsWith('PH') || c.startsWith('SL') || c.startsWith('ML');
+}
+
+function loadLocalState() {
+  try {
+    const c = localStorage.getItem(CONFIG_STORAGE_KEY);
+    if (c) {
+      const parsedCfg = JSON.parse(c);
+      state.config = {
+        ...DEFAULT_CONFIG,
+        husbandDutyApiUrl: parsedCfg.husbandDutyApiUrl || DEFAULT_CONFIG.husbandDutyApiUrl,
+        wifeSheetId: parsedCfg.wifeSheetId || DEFAULT_CONFIG.wifeSheetId,
+        wifeSheetTabHint: parsedCfg.wifeSheetTabHint || '',
+        babyIcsUrl: parsedCfg.babyIcsUrl || DEFAULT_CONFIG.babyIcsUrl,
+        wifeIcsUrl: parsedCfg.wifeIcsUrl || DEFAULT_CONFIG.wifeIcsUrl,
+        husbandIcsUrl: parsedCfg.husbandIcsUrl || DEFAULT_CONFIG.husbandIcsUrl
+      };
+    }
+    const l = localStorage.getItem(LAYER_STORAGE_KEY);
+    if (l) state.layers = { ...state.layers, ...JSON.parse(l) };
+
+    const cache = localStorage.getItem(CACHE_STORAGE_KEY);
+    if (cache) {
+      const p = JSON.parse(cache);
+      if (p.data) {
+        state.data.husbandDutyMap = { ...BUILTIN_HUSBAND_ACTUAL, ...(p.data.husbandDutyMap || {}) };
+        state.data.wifeDutyMap = p.data.wifeDutyMap || {};
+        state.data.babyEvents = p.data.babyEvents || [];
+        state.data.wifeEvents = p.data.wifeEvents || [];
+        state.data.husbandEvents = p.data.husbandEvents || [];
+      }
+      state.lastSyncTime = p.lastSyncTime || '';
+      state.lastSyncDate = p.lastSyncDate || '';
+    }
+  } catch (e) { console.warn(e); }
+}
+
+function saveLocalCache() {
+  try {
+    localStorage.setItem(CACHE_STORAGE_KEY, JSON.stringify({
+      data: state.data,
+      lastSyncTime: state.lastSyncTime,
+      lastSyncDate: state.lastSyncDate
+    }));
+  } catch (e) {}
+}
+
+async function fetchWithTimeout(url, ms = 8500) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), ms);
+  try {
+    return await fetch(url, { cache: 'no-store', signal: ctl.signal });
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+/* =========================================================
+   1. Google Calendar .ics 解析（支援單次、跨日及週期性重複事件）
+   ========================================================= */
+function parseIcsDateValue(raw) {
+  const m = raw.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?)?(Z)?$/);
+  if (!m) return null;
+  if (m[7] === 'Z' && m[4]) {
+    const u = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)));
+    return {
+      dateObj: new Date(u.getFullYear(), u.getMonth(), u.getDate()),
+      dateStr: formatLocalDate(u),
+      timeStr: String(u.getHours()).padStart(2, '0') + ':' + String(u.getMinutes()).padStart(2, '0'),
+      isAllDay: false
+    };
+  }
+  const dObj = new Date(+m[1], +m[2] - 1, +m[3]);
+  return {
+    dateObj: dObj,
+    dateStr: `${m[1]}-${m[2]}-${m[3]}`,
+    timeStr: m[4] ? `${m[4]}:${m[5]}` : '全日',
+    isAllDay: !m[4]
+  };
+}
+
+function parseIcsText(text, label) {
+  const events = [];
+  const blocks = text.replace(/\r?\n[ \t]/g, '').split('BEGIN:VEVENT');
+  const rangeStart = addDays(getTodayStr(), -90);
+  const rangeEnd = addDays(getTodayStr(), 420);
+
+  for (let i = 1; i < blocks.length; i++) {
+    const block = blocks[i].split('END:VEVENT')[0];
+    let dtStartRaw = '', dtEndRaw = '', summary = '', location = '', rrule = '';
+    const exDates = new Set();
+
+    for (const line of block.split(/\r?\n/)) {
+      if (line.startsWith('DTSTART')) dtStartRaw = line.split(':').slice(1).join(':').trim();
+      else if (line.startsWith('DTEND')) dtEndRaw = line.split(':').slice(1).join(':').trim();
+      else if (line.startsWith('SUMMARY')) summary = line.split(':').slice(1).join(':').trim();
+      else if (line.startsWith('LOCATION')) location = line.split(':').slice(1).join(':').trim();
+      else if (line.startsWith('RRULE')) rrule = line.split(':').slice(1).join(':').trim();
+      else if (line.startsWith('EXDATE')) {
+        line.split(':').slice(1).join(':').split(',').forEach(ex => {
+          const p = parseIcsDateValue(ex.trim());
+          if (p) exDates.add(p.dateStr);
+        });
+      }
+    }
+
+    if (!dtStartRaw || !summary) continue;
+    const startInfo = parseIcsDateValue(dtStartRaw);
+    if (!startInfo) continue;
+
+    const cleanTitle = summary.replace(/\\,/g, ',').replace(/\\;/g, ';').replace(/\\n/g, ' ');
+    const cleanLoc = location.replace(/\\,/g, ',').replace(/\\;/g, ';');
+
+    if (!rrule) {
+      let spanDays = 1;
+      if (startInfo.isAllDay && dtEndRaw) {
+        const endInfo = parseIcsDateValue(dtEndRaw);
+        if (endInfo) {
+          const diff = Math.round((endInfo.dateObj - startInfo.dateObj) / 864e5);
+          if (diff > 1 && diff <= 14) spanDays = diff;
+        }
+      }
+      for (let d = 0; d < spanDays; d++) {
+        const targetDate = addDays(startInfo.dateStr, d);
+        if (targetDate >= rangeStart && targetDate <= rangeEnd && !exDates.has(targetDate)) {
+          events.push({ date: targetDate, title: cleanTitle, time: startInfo.timeStr, location: cleanLoc, source: label });
+        }
+      }
+      continue;
+    }
+
+    // 展開常見週期性重複事件 (DAILY / WEEKLY / MONTHLY / YEARLY)
+    const rules = {};
+    rrule.split(';').forEach(part => {
+      const [k, v] = part.split('=');
+      if (k && v) rules[k] = v;
+    });
+    const freq = rules.FREQ;
+    const interval = Math.max(1, Number(rules.INTERVAL || 1));
+    const maxCount = rules.COUNT ? Math.min(200, Number(rules.COUNT)) : 200;
+    let untilStr = rangeEnd;
+    if (rules.UNTIL) {
+      const u = parseIcsDateValue(rules.UNTIL);
+      if (u && u.dateStr < untilStr) untilStr = u.dateStr;
+    }
+
+    const dayMap = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
+    const byDays = rules.BYDAY ? rules.BYDAY.split(',').map(d => dayMap[d.slice(-2)]).filter(v => v !== undefined) : null;
+
+    let generated = 0;
+    let cursor = new Date(startInfo.dateObj);
+    for (let step = 0; step < 600 && generated < maxCount; step++) {
+      const cStr = formatLocalDate(cursor);
+      if (cStr > untilStr) break;
+
+      if (freq === 'WEEKLY' && byDays && byDays.length) {
+        const weekMon = parseLocalDate(getMondayOfDate(cStr));
+        for (let wd = 0; wd < 7; wd++) {
+          const cand = new Date(weekMon);
+          cand.setDate(weekMon.getDate() + wd);
+          const candStr = formatLocalDate(cand);
+          if (candStr < startInfo.dateStr || candStr > untilStr) continue;
+          if (byDays.includes(cand.getDay())) {
+            generated++;
+            if (generated <= maxCount && candStr >= rangeStart && !exDates.has(candStr)) {
+              events.push({ date: candStr, title: cleanTitle, time: startInfo.timeStr, location: cleanLoc, source: label });
+            }
+          }
+        }
+        cursor.setDate(cursor.getDate() + 7 * interval);
+      } else {
+        generated++;
+        if (cStr >= rangeStart && !exDates.has(cStr)) {
+          events.push({ date: cStr, title: cleanTitle, time: startInfo.timeStr, location: cleanLoc, source: label });
+        }
+        if (freq === 'DAILY') cursor.setDate(cursor.getDate() + interval);
+        else if (freq === 'WEEKLY') cursor.setDate(cursor.getDate() + 7 * interval);
+        else if (freq === 'MONTHLY') cursor.setMonth(cursor.getMonth() + interval);
+        else if (freq === 'YEARLY') cursor.setFullYear(cursor.getFullYear() + interval);
+        else break;
+      }
+    }
+  }
+  return events;
+}
+
+async function fetchIcsEventsWithProxy(url, label) {
+  try {
+    const r = await fetchWithTimeout(url, 4000);
+    if (r.ok) {
+      const t = await r.text();
+      if (t.includes('BEGIN:VCALENDAR')) return parseIcsText(t, label);
+    }
+  } catch (e) {}
+
+  let lastErr = new Error('ICS 讀取失敗');
+  for (const proxy of DEFAULT_CONFIG.corsProxies) {
+    try {
+      const r = await fetchWithTimeout(proxy + encodeURIComponent(url), 8500);
+      if (!r.ok) { lastErr = new Error('HTTP ' + r.status); continue; }
+      const t = await r.text();
+      if (t.includes('BEGIN:VCALENDAR')) return parseIcsText(t, label);
+      lastErr = new Error('非有效 ICS 格式');
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr;
+}
+
+/* =========================================================
+   2. 老公更期 (https://duty-sand.vercel.app/duty-data.js)
+   抽取所有「陳曦彥」更期
+   ========================================================= */
+function parseHusbandDutyPayload(payload) {
+  const map = {};
+  const weeks = payload?.EXTERNAL_WEEK_DATA || payload?.weeks || payload;
+  if (weeks && typeof weeks === 'object') {
+    for (const [monday, week] of Object.entries(weeks)) {
+      if (week && Array.isArray(week.rows)) {
+        const row = week.rows.find(r => r && String(r.name || '').includes('陳曦彥'));
+        if (row && Array.isArray(row.duties)) {
+          row.duties.forEach((code, i) => {
+            if (code) map[addDays(week.monday || monday, i)] = String(code).trim();
+          });
+        }
+      }
+    }
+  }
+  if (Object.keys(map).length) return map;
+
+  const direct = payload?.husbandDuty || payload;
+  if (direct && typeof direct === 'object') {
+    for (const [date, code] of Object.entries(direct)) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(date) && code) map[date] = String(code).trim();
+    }
+  }
+  return map;
+}
+
+function loadDutyDataScript(url) {
+  return new Promise((resolve, reject) => {
+    const previous = window.EXTERNAL_WEEK_DATA;
+    delete window.EXTERNAL_WEEK_DATA;
+    const script = document.createElement('script');
+    const timer = setTimeout(() => { cleanup(); reject(new Error('duty-data.js 載入逾時')); }, 8000);
+    function cleanup() {
+      clearTimeout(timer);
+      script.remove();
+      if (previous !== undefined) window.EXTERNAL_WEEK_DATA = previous;
+      else delete window.EXTERNAL_WEEK_DATA;
+    }
+    script.onload = () => {
+      const data = window.EXTERNAL_WEEK_DATA;
+      cleanup();
+      if (data) resolve(data);
+      else reject(new Error('duty-data.js 未暴露全域變數'));
+    };
+    script.onerror = () => { cleanup(); reject(new Error('duty-data.js 載入失敗')); };
+    script.src = url + (url.includes('?') ? '&' : '?') + '_=' + Date.now();
+    document.head.appendChild(script);
+  });
+}
+
+async function fetchHusbandDuty(url) {
+  // 優先嘗試 fetch 解析（兼容 var / const / let EXTERNAL_WEEK_DATA 或純 JSON）
+  try {
+    const r = await fetchWithTimeout(url + (url.includes('?') ? '&' : '?') + '_=' + Date.now(), 7500);
+    if (r.ok) {
+      const text = await r.text();
+      let payload = null;
+      try {
+        payload = JSON.parse(text);
+      } catch (e) {
+        const cleaned = text
+          .replace(/^\s*(?:export\s+default\s+|(?:window\.)?EXTERNAL_WEEK_DATA\s*=|(?:const|let|var)\s+EXTERNAL_WEEK_DATA\s*=)\s*/m, '')
+          .replace(/;\s*$/, '');
+        payload = (new Function('return (' + cleaned + ')'))();
+      }
+      const map = parseHusbandDutyPayload(payload);
+      if (Object.keys(map).length) return map;
+    }
+  } catch (e) {}
+
+  // 後備：<script> 標籤載入
+  const weeks = await loadDutyDataScript(url);
+  const map = parseHusbandDutyPayload(weeks);
+  if (!Object.keys(map).length) throw new Error('duty-data.js 未找到陳曦彥更期');
+  return map;
+}
+
+/* =========================================================
+   3. 老婆更期 Google Sheet
+   抽取試算表內所有「丘彩燕」更期
+   ========================================================= */
+function buildCandidateMondays() {
+  const mondays = new Set();
+  // 涵蓋 2027 全年 52 週（對應 OPC DUTY 2027.01.04 - 2028.01.02）
+  let cur = '2027-01-04';
+  while (cur <= '2027-12-27') {
+    mondays.add(cur);
+    cur = addDays(cur, 7);
+  }
+  // 同時涵蓋目前檢視月份前後各 6 週（若有 2026 / 2028 分頁亦可自動讀取）
+  const viewCenter = formatLocalDate(new Date(state.viewYear, state.viewMonth, 15));
+  for (let w = -6; w <= 6; w++) {
+    mondays.add(getMondayOfDate(addDays(viewCenter, w * 7)));
+  }
+  return Array.from(mondays);
+}
+
+async function fetchSingleWifeWeek(sheetId, monStr) {
+  const [y, m, d] = monStr.split('-').map(Number);
+  const tabName = `${y}.${String(m).padStart(2, '0')}.${String(d).padStart(2, '0')}`;
+  const url = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(tabName)}`;
+
+  const r = await fetchWithTimeout(url, 8000);
+  if (!r.ok) return null;
+  const text = await r.text();
+  const match = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*?)\);?\s*$/);
+  if (!match) return null;
+
+  const rows = JSON.parse(match[1])?.table?.rows || [];
+  if (rows.length < 4) return null;
+
+  // 驗證表頭是否確實為該週（防止 gviz 在分頁不存在時預設回傳第一頁）
+  const headerStr = rows.slice(0, 3)
+    .map(rw => (rw.c || []).map(c => String(c?.f || c?.v || '')).join('|'))
+    .join('|');
+  const dmTag = `${d}/${m}`;
+  const mdTag = `${m}/${d}`;
+  if (!headerStr.includes(dmTag) && !headerStr.includes(mdTag)) {
+    return null;
+  }
+
+  const weekMap = {};
+  for (const row of rows) {
+    const cells = row.c || [];
+    // 優先精準定位「丘彩燕」所在儲存格（X 欄），其後連續 7 欄（Y..AE）即為週一至週日更期
+    let nameCol = cells.findIndex(cell => String(cell?.f || cell?.v || '').includes('丘彩燕'));
+    if (nameCol === -1) {
+      const enCol = cells.findIndex(cell => String(cell?.f || cell?.v || '').toLowerCase().includes('yau choi yin'));
+      if (enCol !== -1) {
+        const nextVal = String(cells[enCol + 1]?.f || cells[enCol + 1]?.v || '');
+        nameCol = nextVal.includes('丘彩燕') ? enCol + 1 : enCol;
+      }
+    }
+    if (nameCol !== -1) {
+      for (let o = 0; o < 7; o++) {
+        const shift = String(cells[nameCol + 1 + o]?.f || cells[nameCol + 1 + o]?.v || '').trim().replace(/\s+/g, ' ');
+        if (shift) weekMap[addDays(monStr, o)] = shift;
+      }
+      if (Object.keys(weekMap).length) return weekMap;
+    }
+  }
+  return null;
+}
+
+async function fetchAllWifeDutiesFromSheet(sheetId) {
+  const mondays = buildCandidateMondays();
+  const merged = {};
+  const batchSize = 10;
+
+  for (let i = 0; i < mondays.length; i += batchSize) {
+    const batch = mondays.slice(i, i + batchSize);
+    const results = await Promise.allSettled(batch.map(mon => fetchSingleWifeWeek(sheetId, mon)));
+    results.forEach(res => {
+      if (res.status === 'fulfilled' && res.value) {
+        Object.assign(merged, res.value);
+      }
+    });
+  }
+
+  if (!Object.keys(merged).length) {
+    throw new Error('未能從試算表讀取丘彩燕更期（請確認試算表權限為知道連結者可檢視）');
+  }
+  return merged;
+}
+
+/* =========================================================
+   4. 統一背景並行同步（支援每日自動更新）
+   ========================================================= */
+function setTopStatus(mode, pillText, subText) {
+  const dot = document.getElementById('live-dot');
+  const pill = document.getElementById('sync-status-pill');
+  const sub = document.getElementById('last-sync-text');
+  if (dot) dot.className = 'dot-live' + (mode === 'syncing' ? ' syncing' : mode === 'warn' ? ' warn' : '');
+  if (pill) { pill.textContent = pillText; pill.className = 'status-pill' + (mode === 'warn' ? ' warn' : ''); }
+  if (sub && subText) sub.textContent = subText;
+}
+
+async function syncAllSources(isManual = false) {
+  if (state.isSyncing) return;
+  state.isSyncing = true;
+
+  const cfg = state.config;
+  setTopStatus('syncing', '🔄 同步中...', '正在背景更新 5 個資料來源...');
+
+  try {
+    const tasks = await Promise.allSettled([
+      cfg.husbandDutyApiUrl ? fetchHusbandDuty(cfg.husbandDutyApiUrl) : Promise.resolve(null),
+      cfg.wifeSheetId ? fetchAllWifeDutiesFromSheet(cfg.wifeSheetId) : Promise.resolve(null),
+      cfg.babyIcsUrl ? fetchIcsEventsWithProxy(cfg.babyIcsUrl, 'B 日曆') : Promise.resolve(null),
+      cfg.wifeIcsUrl ? fetchIcsEventsWithProxy(cfg.wifeIcsUrl, '老婆日曆') : Promise.resolve(null),
+      cfg.husbandIcsUrl ? fetchIcsEventsWithProxy(cfg.husbandIcsUrl, '老公日曆') : Promise.resolve(null)
+    ]);
+
+    let warn = 0;
+
+    // 1. 老公更期
+    if (tasks[0].status === 'fulfilled' && tasks[0].value) {
+      state.data.husbandDutyMap = { ...BUILTIN_HUSBAND_ACTUAL, ...tasks[0].value };
+      state.sourceStatus.husbandDuty = { ok: true, label: 'duty-data.js 已同步', count: Object.keys(state.data.husbandDutyMap).length };
+    } else {
+      warn++;
+      state.sourceStatus.husbandDuty = { ok: false, label: '連線失敗（已用內置推算）', count: Object.keys(state.data.husbandDutyMap).length };
+    }
+
+    // 2. 老婆更期
+    if (tasks[1].status === 'fulfilled' && tasks[1].value) {
+      state.data.wifeDutyMap = { ...state.data.wifeDutyMap, ...tasks[1].value };
+      state.sourceStatus.wifeDuty = { ok: true, label: 'Google Sheet 已同步', count: Object.keys(state.data.wifeDutyMap).length };
+    } else {
+      warn++;
+      state.sourceStatus.wifeDuty = { ok: false, label: tasks[1].reason?.message || '讀取失敗', count: Object.keys(state.data.wifeDutyMap).length };
+    }
+
+    // 3-5. 三個 Google 日曆
+    [
+      { idx: 2, dataKey: 'babyEvents', statusKey: 'babyCal' },
+      { idx: 3, dataKey: 'wifeEvents', statusKey: 'wifeCal' },
+      { idx: 4, dataKey: 'husbandEvents', statusKey: 'husbandCal' }
+    ].forEach(item => {
+      const t = tasks[item.idx];
+      if (t.status === 'fulfilled' && Array.isArray(t.value)) {
+        state.data[item.dataKey] = t.value;
+        state.sourceStatus[item.statusKey] = { ok: true, label: 'ICS 已同步', count: t.value.length };
+      } else {
+        warn++;
+        state.sourceStatus[item.statusKey] = { ok: false, label: t.reason?.message || 'ICS 讀取失敗', count: state.data[item.dataKey].length };
+      }
+    });
+
+    const now = new Date();
+    state.lastSyncDate = getTodayStr();
+    state.lastSyncTime = `${state.lastSyncDate} ${now.toLocaleTimeString('zh-HK', { hour: '2-digit', minute: '2-digit' })}`;
+    saveLocalCache();
+
+    if (warn) {
+      setTopStatus('warn', `⚠️ 部分離線 (${warn}項)`, `部分來源暫時失敗，已顯示快取 (${state.lastSyncTime})`);
+    } else {
+      setTopStatus('ok', '✅ 已全部同步', `上次同步：${state.lastSyncTime}`);
+    }
+  } catch (err) {
+    setTopStatus('warn', '⚠️ 同步異常', `已顯示本機快取（${err.message}）`);
+  } finally {
+    state.isSyncing = false;
+    renderCalendar();
+  }
+}
+
+/* =========================================================
+   5. 月曆渲染與互動控制
+   ========================================================= */
+function updateLayerChipsUI() {
+  Object.entries(state.layers).forEach(([k, v]) => {
+    const el = document.getElementById('chip-' + k);
+    if (el) el.classList.toggle('inactive', !v);
+  });
+}
+function toggleLayer(k) {
+  state.layers[k] = !state.layers[k];
+  try { localStorage.setItem(LAYER_STORAGE_KEY, JSON.stringify(state.layers)); } catch (e) {}
+  updateLayerChipsUI();
+  renderCalendar();
+}
+function changeMonth(d) {
+  state.viewMonth += d;
+  if (state.viewMonth < 0) { state.viewMonth = 11; state.viewYear--; }
+  else if (state.viewMonth > 11) { state.viewMonth = 0; state.viewYear++; }
+  renderCalendar();
+}
+function jumpToToday() {
+  const n = new Date();
+  state.viewYear = n.getFullYear();
+  state.viewMonth = n.getMonth();
+  renderCalendar();
+}
+function openMonthPicker() {
+  const i = document.getElementById('hidden-month-input');
+  i.value = state.viewYear + '-' + String(state.viewMonth + 1).padStart(2, '0');
+  if (i.showPicker) i.showPicker();
+  else i.click();
+}
+function jumpToMonthValue(v) {
+  if (!v) return;
+  const [y, m] = v.split('-').map(Number);
+  state.viewYear = y;
+  state.viewMonth = m - 1;
+  renderCalendar();
+}
+function handleSearchInput(v) {
+  state.searchKeyword = (v || '').trim().toLowerCase();
+  renderCalendar();
+}
+
+function renderCalendar() {
+  const y = state.viewYear, m = state.viewMonth;
+  document.getElementById('month-title-btn').textContent = y + '年' + (m + 1) + '月';
+  const first = new Date(y, m, 1), offset = (first.getDay() + 6) % 7;
+  const days = new Date(y, m + 1, 0).getDate(), total = Math.ceil((offset + days) / 7) * 7;
+  const today = getTodayStr(), kw = state.searchKeyword;
+  let html = '';
+
+  for (let i = 0; i < total; i++) {
+    const cell = new Date(y, m, 1 - offset + i), dateStr = formatLocalDate(cell);
+    const hol = HK_HOLIDAYS[dateStr] || '', tags = [], search = [hol];
+
+    if (state.layers.husbandDuty) {
+      const h = getHusbandDutyForDate(dateStr);
+      if (h.code) {
+        tags.push('<div class="ev-tag ev-husband-duty ' + (isOffDutyCode(h.code) ? 'is-off' : '') + '">🩺 ' + escapeHtml(h.code) + '</div>');
+        search.push('老公 ' + h.code);
+      }
+    }
+    if (state.layers.wifeDuty) {
+      const w = state.data.wifeDutyMap[dateStr] || '';
+      if (w) {
+        tags.push('<div class="ev-tag ev-wife-duty ' + (isOffDutyCode(w) ? 'is-off' : '') + '">💉 ' + escapeHtml(w) + '</div>');
+        search.push('老婆 ' + w);
+      }
+    }
+    [
+      ['babyCal', 'babyEvents', 'ev-baby-cal', '👶'],
+      ['wifeCal', 'wifeEvents', 'ev-wife-cal', '👩'],
+      ['husbandCal', 'husbandEvents', 'ev-husband-cal', '👨']
+    ].forEach(([layer, dk, cls, icon]) => {
+      if (!state.layers[layer]) return;
+      state.data[dk].filter(e => e.date === dateStr).forEach(ev => {
+        tags.push('<div class="ev-tag ' + cls + '">' + icon + ' ' + escapeHtml(ev.title) + '</div>');
+        search.push(ev.title);
+      });
+    });
+
+    const searchCls = kw ? (search.some(t => String(t).toLowerCase().includes(kw)) ? 'search-hit' : 'search-dim') : '';
+    const classes = [
+      'day-cell',
+      cell.getMonth() !== m ? 'other-month' : '',
+      dateStr === today ? 'is-today' : '',
+      cell.getDay() === 0 ? 'is-sunday' : '',
+      hol ? 'is-holiday' : '',
+      searchCls
+    ].filter(Boolean).join(' ');
+
+    html += '<div class="' + classes + '" onclick="openDayDetailModal(\'' + dateStr + '\')">'
+      + '<div class="day-top"><span class="day-num">' + cell.getDate() + '</span>'
+      + (hol ? '<span class="hol-tag">' + escapeHtml(hol) + '</span>' : '') + '</div>'
+      + tags.join('') + '</div>';
+  }
+  document.getElementById('calendar-days-grid').innerHTML = html;
+}
+
+function openDayDetailModal(dateStr) {
+  const d = parseLocalDate(dateStr), w = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+  const hol = HK_HOLIDAYS[dateStr] || '';
+  document.getElementById('detail-modal-title').textContent = dateStr + ' (' + w[d.getDay()] + ')' + (hol ? ' · 🇭🇰 ' + hol : '');
+
+  const h = getHusbandDutyForDate(dateStr);
+  const hours = HUSBAND_DUTY_HOURS[h.code.replace(/[\[\]]/g, '')] || '依更表時間';
+  const wife = state.data.wifeDutyMap[dateStr] || '';
+  const list = (arr, empty) => arr.length
+    ? arr.map(e => '<div style="padding:3px 0;border-bottom:1px dashed #e2e8f0"><strong>' + escapeHtml(e.time || '全日') + '</strong> · ' + escapeHtml(e.title) + (e.location ? ' <span style="color:#64748b">(' + escapeHtml(e.location) + ')</span>' : '') + '</div>').join('')
+    : '<div style="color:#94a3b8">' + empty + '</div>';
+
+  document.getElementById('detail-modal-body').innerHTML =
+    '<div class="detail-block" style="background:#f0fdfa"><div class="detail-block-title"><span>🩺 老公更期 (陳曦彥)</span><span>來源：' + escapeHtml(h.source) + '</span></div><div style="font-size:14px;font-weight:800;color:#0f766e">' + escapeHtml(h.code || '未編更') + '</div><div>時間參考：' + escapeHtml(hours) + '</div></div>' +
+    '<div class="detail-block" style="background:#fff1f2"><div class="detail-block-title"><span>💉 老婆更期 (丘彩燕)</span><span>可手動微調覆蓋</span></div><div style="display:flex;gap:6px"><input id="manual-wife-duty-input" class="field-input" value="' + escapeHtml(wife) + '" placeholder="輸入更期（如 8-5 / P1 / DO / EO）"/><button type="button" class="btn-action btn-primary" onclick="saveManualWifeDuty(\'' + dateStr + '\')">儲存</button></div></div>' +
+    '<div class="detail-block"><div class="detail-block-title"><span>👶 B 日曆</span></div>' + list(state.data.babyEvents.filter(e => e.date === dateStr), '當日無 B 日曆事項') + '</div>' +
+    '<div class="detail-block"><div class="detail-block-title"><span>👩 老婆日曆</span></div>' + list(state.data.wifeEvents.filter(e => e.date === dateStr), '當日無老婆日曆事項') + '</div>' +
+    '<div class="detail-block"><div class="detail-block-title"><span>👨 老公日曆</span></div>' + list(state.data.husbandEvents.filter(e => e.date === dateStr), '當日無老公日曆事項') + '</div>';
+
+  document.getElementById('day-detail-modal').classList.remove('hidden');
+}
+
+function saveManualWifeDuty(dateStr) {
+  const v = document.getElementById('manual-wife-duty-input').value.trim();
+  if (v) state.data.wifeDutyMap[dateStr] = v;
+  else delete state.data.wifeDutyMap[dateStr];
+  saveLocalCache();
+  renderCalendar();
+  closeDayDetailModal();
+}
+function closeDayDetailModal() { document.getElementById('day-detail-modal').classList.add('hidden'); }
+
+function openSourceModal() {
+  const names = {
+    husbandDuty: '🩺 老公更期 (陳曦彥)',
+    wifeDuty: '💉 老婆更期 (丘彩燕)',
+    babyCal: '👶 B 日曆',
+    wifeCal: '👩 老婆日曆',
+    husbandCal: '👨 老公日曆'
+  };
+  document.getElementById('source-status-list').innerHTML = Object.entries(names).map(([k, title]) => {
+    const s = state.sourceStatus[k];
+    return '<div class="status-row"><strong>' + title + '</strong><span style="color:' + (s.ok ? '#059669' : '#b45309') + ';font-weight:700">' + (s.ok ? '✅' : '⚠️') + ' ' + escapeHtml(s.label) + ' (' + s.count + ')</span></div>';
+  }).join('');
+
+  document.getElementById('cfg-husband-duty-url').value = state.config.husbandDutyApiUrl || '';
+  document.getElementById('cfg-wife-sheet-id').value = state.config.wifeSheetId || '';
+  document.getElementById('cfg-baby-ics').value = state.config.babyIcsUrl || '';
+  document.getElementById('cfg-wife-ics').value = state.config.wifeIcsUrl || '';
+  document.getElementById('cfg-husband-ics').value = state.config.husbandIcsUrl || '';
+  document.getElementById('source-modal').classList.remove('hidden');
+}
+function closeSourceModal() { document.getElementById('source-modal').classList.add('hidden'); }
+
+function resetDefaultUrls() {
+  state.config = { ...DEFAULT_CONFIG };
+  try { localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(state.config)); } catch (e) {}
+  openSourceModal();
+}
+
+function saveSourceConfigAndSync() {
+  state.config.husbandDutyApiUrl = document.getElementById('cfg-husband-duty-url').value.trim() || DEFAULT_CONFIG.husbandDutyApiUrl;
+  state.config.wifeSheetId = document.getElementById('cfg-wife-sheet-id').value.trim() || DEFAULT_CONFIG.wifeSheetId;
+  state.config.babyIcsUrl = document.getElementById('cfg-baby-ics').value.trim() || DEFAULT_CONFIG.babyIcsUrl;
+  state.config.wifeIcsUrl = document.getElementById('cfg-wife-ics').value.trim() || DEFAULT_CONFIG.wifeIcsUrl;
+  state.config.husbandIcsUrl = document.getElementById('cfg-husband-ics').value.trim() || DEFAULT_CONFIG.husbandIcsUrl;
+  try { localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(state.config)); } catch (e) {}
+  closeSourceModal();
+  syncAllSources(true);
+}
+
+function initSwipeNavigation() {
+  const el = document.getElementById('calendar-swipe-area');
+  let sx = 0, sy = 0, tracking = false;
+  el.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; tracking = true;
+  }, { passive: true });
+  el.addEventListener('touchend', e => {
+    if (!tracking) return;
+    tracking = false;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) changeMonth(dx < 0 ? 1 : -1);
+  }, { passive: true });
+}
+
+function setupDailyAutoScheduler() {
+  // 1. 每次切回網頁／主畫面 App 時，若已跨日即自動同步最新資料
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && state.lastSyncDate !== getTodayStr()) {
+      syncAllSources(false);
+    }
+  });
+  // 2. 長時間保持開啟時，每 15 分鐘檢查是否已進入新的一天並自動更新
+  setInterval(() => {
+    if (state.lastSyncDate !== getTodayStr()) {
+      syncAllSources(false);
+    }
+  }, 15 * 60 * 1000);
+}
+
+function initApp() {
+  loadLocalState();
+  updateLayerChipsUI();
+  initSwipeNavigation();
+  renderCalendar();
+  syncAllSources(false);
+  setupDailyAutoScheduler();
+}
+
+document.addEventListener('DOMContentLoaded', initApp);
+</script>
+</body>
+</html>
