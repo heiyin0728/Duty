@@ -86,6 +86,7 @@
     .modal-foot{background:#f8fafc;border-top:1px solid #e2e8f0;padding:8px 12px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
     .btn-action{padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;background:#e2e8f0;color:#1e293b}
     .btn-primary{background:var(--teal-main);color:#fff}
+    .btn-warn{background:#fef3c7;color:#92400e;border:1px solid #fcd34d}
     .detail-block{border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;background:#f8fafc;display:flex;flex-direction:column;gap:4px}
     .detail-block-title{font-size:12px;font-weight:800;display:flex;justify-content:space-between;align-items:center}
     .field-group{display:flex;flex-direction:column;gap:3px}
@@ -166,7 +167,7 @@
     </div>
     <div class="modal-body">
       <div style="font-size:11.5px;background:#f0fdfa;border:1px solid #99f6e4;padding:8px;border-radius:8px">
-        <strong>已內置 5 個專屬來源並啟用每日自動同步：</strong>開啟網頁及每日跨日後自動抽取最新更期與日曆；任何來源暫時離線時仍保留本機快取，月曆秒開不卡死。
+        <strong>純 HTML5 零 GAS 直連架構：</strong>老公更期直讀 <code>duty-data.js</code>，老婆更期直讀 Google Sheet <code>gviz</code> 接口，三個 Google 日曆經多節點並行代理抽取，開啟及每日跨日自動同步。
       </div>
       <div id="source-status-list" style="display:flex;flex-direction:column;gap:5px"></div>
       <div class="field-group">
@@ -191,6 +192,7 @@
       </div>
     </div>
     <div class="modal-foot">
+      <button type="button" class="btn-action btn-warn" onclick="clearCacheAndResync()">清除快取重抓</button>
       <button type="button" class="btn-action" onclick="resetDefaultUrls()">還原預設網址</button>
       <button type="button" class="btn-action" onclick="closeSourceModal()">取消</button>
       <button type="button" class="btn-action btn-primary" onclick="saveSourceConfigAndSync()">💾 儲存並立即更新</button>
@@ -205,16 +207,12 @@ const DEFAULT_CONFIG = {
   wifeSheetTabHint: '',
   babyIcsUrl: 'https://calendar.google.com/calendar/ical/bcb879c4892150d1a8e8851e693036cb2c9ed9931d4e238040f744da5538fa3f%40group.calendar.google.com/private-32b233eb6f406887e3762c2555b4686d/basic.ics',
   wifeIcsUrl: 'https://calendar.google.com/calendar/ical/3jgb7poes11bn1gt8cl16ld9j8%40group.calendar.google.com/private-e6ee3b4497be995c593ee236f4a9a05b/basic.ics',
-  husbandIcsUrl: 'https://calendar.google.com/calendar/ical/mfmcung97mvbehtii8qcdsrc3o%40group.calendar.google.com/private-c61fe2481600f209928a4f98b436899e/basic.ics',
-  corsProxies: [
-    'https://api.allorigins.win/raw?url=',
-    'https://corsproxy.io/?'
-  ]
+  husbandIcsUrl: 'https://calendar.google.com/calendar/ical/mfmcung97mvbehtii8qcdsrc3o%40group.calendar.google.com/private-c61fe2481600f209928a4f98b436899e/basic.ics'
 };
 
-const CONFIG_STORAGE_KEY = 'family_cal_config_v3';
-const CACHE_STORAGE_KEY  = 'family_cal_cache_v3';
-const LAYER_STORAGE_KEY  = 'family_cal_layers_v3';
+const CONFIG_STORAGE_KEY = 'family_cal_config_v4';
+const CACHE_STORAGE_KEY  = 'family_cal_cache_v4';
+const LAYER_STORAGE_KEY  = 'family_cal_layers_v4';
 
 const HK_HOLIDAYS = {
   '2026-01-01':'元旦','2026-02-17':'年初一','2026-02-18':'年初二','2026-02-19':'年初三',
@@ -280,6 +278,7 @@ const state = {
   },
   lastSyncTime: '',
   lastSyncDate: '',
+  hasSyncWarning: false,
   isSyncing: false
 };
 
@@ -370,7 +369,7 @@ function saveLocalCache() {
   } catch (e) {}
 }
 
-async function fetchWithTimeout(url, ms = 8500) {
+async function fetchWithTimeout(url, ms = 11000) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), ms);
   try {
@@ -378,6 +377,45 @@ async function fetchWithTimeout(url, ms = 8500) {
   } finally {
     clearTimeout(t);
   }
+}
+
+/* =========================================================
+   多節點 CORS 並行競速器（解決 GitHub Pages 讀取外部網頁/ICS 跨域限制）
+   ========================================================= */
+async function fetchTextViaCorsRace(targetUrl, validatorFn, timeoutMs = 12000) {
+  const encoded = encodeURIComponent(targetUrl);
+  const strategies = [
+    async () => {
+      const r = await fetchWithTimeout(`https://api.allorigins.win/get?url=${encoded}`, timeoutMs);
+      if (!r.ok) throw new Error('allorigins-get ' + r.status);
+      const j = await r.json();
+      if (!j || typeof j.contents !== 'string' || !validatorFn(j.contents)) throw new Error('invalid');
+      return j.contents;
+    },
+    async () => {
+      const r = await fetchWithTimeout(`https://api.codetabs.com/v1/proxy?quest=${encoded}`, timeoutMs);
+      if (!r.ok) throw new Error('codetabs ' + r.status);
+      const t = await r.text();
+      if (!validatorFn(t)) throw new Error('invalid');
+      return t;
+    },
+    async () => {
+      const r = await fetchWithTimeout(`https://corsproxy.io/?url=${encoded}`, timeoutMs);
+      if (!r.ok) throw new Error('corsproxy ' + r.status);
+      const t = await r.text();
+      if (!validatorFn(t)) throw new Error('invalid');
+      return t;
+    },
+    async () => {
+      const r = await fetchWithTimeout(`https://api.allorigins.win/raw?url=${encoded}`, timeoutMs);
+      if (!r.ok) throw new Error('allorigins-raw ' + r.status);
+      const t = await r.text();
+      if (!validatorFn(t)) throw new Error('invalid');
+      return t;
+    }
+  ];
+
+  return Promise.any(strategies.map(fn => fn()));
 }
 
 /* =========================================================
@@ -407,8 +445,8 @@ function parseIcsDateValue(raw) {
 function parseIcsText(text, label) {
   const events = [];
   const blocks = text.replace(/\r?\n[ \t]/g, '').split('BEGIN:VEVENT');
-  const rangeStart = addDays(getTodayStr(), -90);
-  const rangeEnd = addDays(getTodayStr(), 420);
+  const rangeStart = addDays(getTodayStr(), -120);
+  const rangeEnd = addDays(getTodayStr(), 450);
 
   for (let i = 1; i < blocks.length; i++) {
     const block = blocks[i].split('END:VEVENT')[0];
@@ -454,7 +492,6 @@ function parseIcsText(text, label) {
       continue;
     }
 
-    // 展開常見週期性重複事件 (DAILY / WEEKLY / MONTHLY / YEARLY)
     const rules = {};
     rrule.split(';').forEach(part => {
       const [k, v] = part.split('=');
@@ -462,7 +499,7 @@ function parseIcsText(text, label) {
     });
     const freq = rules.FREQ;
     const interval = Math.max(1, Number(rules.INTERVAL || 1));
-    const maxCount = rules.COUNT ? Math.min(200, Number(rules.COUNT)) : 200;
+    const maxCount = rules.COUNT ? Math.min(250, Number(rules.COUNT)) : 250;
     let untilStr = rangeEnd;
     if (rules.UNTIL) {
       const u = parseIcsDateValue(rules.UNTIL);
@@ -474,7 +511,7 @@ function parseIcsText(text, label) {
 
     let generated = 0;
     let cursor = new Date(startInfo.dateObj);
-    for (let step = 0; step < 600 && generated < maxCount; step++) {
+    for (let step = 0; step < 700 && generated < maxCount; step++) {
       const cStr = formatLocalDate(cursor);
       if (cStr > untilStr) break;
 
@@ -510,32 +547,13 @@ function parseIcsText(text, label) {
 }
 
 async function fetchIcsEventsWithProxy(url, label) {
-  try {
-    const r = await fetchWithTimeout(url, 4000);
-    if (r.ok) {
-      const t = await r.text();
-      if (t.includes('BEGIN:VCALENDAR')) return parseIcsText(t, label);
-    }
-  } catch (e) {}
-
-  let lastErr = new Error('ICS 讀取失敗');
-  for (const proxy of DEFAULT_CONFIG.corsProxies) {
-    try {
-      const r = await fetchWithTimeout(proxy + encodeURIComponent(url), 8500);
-      if (!r.ok) { lastErr = new Error('HTTP ' + r.status); continue; }
-      const t = await r.text();
-      if (t.includes('BEGIN:VCALENDAR')) return parseIcsText(t, label);
-      lastErr = new Error('非有效 ICS 格式');
-    } catch (e) {
-      lastErr = e;
-    }
-  }
-  throw lastErr;
+  const text = await fetchTextViaCorsRace(url, t => t.includes('BEGIN:VCALENDAR'), 12000);
+  return parseIcsText(text, label);
 }
 
 /* =========================================================
    2. 老公更期 (https://duty-sand.vercel.app/duty-data.js)
-   抽取所有「陳曦彥」更期
+   解決 const/let 全域詞法作用域無法透過 window.EXTERNAL_WEEK_DATA 讀取的問題
    ========================================================= */
 function parseHusbandDutyPayload(payload) {
   const map = {};
@@ -543,7 +561,7 @@ function parseHusbandDutyPayload(payload) {
   if (weeks && typeof weeks === 'object') {
     for (const [monday, week] of Object.entries(weeks)) {
       if (week && Array.isArray(week.rows)) {
-        const row = week.rows.find(r => r && String(r.name || '').includes('陳曦彥'));
+        const row = week.rows.find(r => r && (String(r.name || '').includes('陳曦彥') || String(r.name || '').toLowerCase().includes('hei yin')));
         if (row && Array.isArray(row.duties)) {
           row.duties.forEach((code, i) => {
             if (code) map[addDays(week.monday || monday, i)] = String(code).trim();
@@ -563,117 +581,172 @@ function parseHusbandDutyPayload(payload) {
   return map;
 }
 
+function evalJsDutyText(jsText) {
+  try {
+    return JSON.parse(jsText);
+  } catch (e) {
+    const fn = new Function(
+      'const window = {}; const self = {}; ' +
+      jsText +
+      '; return (typeof EXTERNAL_WEEK_DATA !== "undefined" ? EXTERNAL_WEEK_DATA : (window.EXTERNAL_WEEK_DATA || self.EXTERNAL_WEEK_DATA));'
+    );
+    return fn();
+  }
+}
+
 function loadDutyDataScript(url) {
   return new Promise((resolve, reject) => {
-    const previous = window.EXTERNAL_WEEK_DATA;
-    delete window.EXTERNAL_WEEK_DATA;
     const script = document.createElement('script');
-    const timer = setTimeout(() => { cleanup(); reject(new Error('duty-data.js 載入逾時')); }, 8000);
-    function cleanup() {
+    const timer = setTimeout(() => { script.remove(); reject(new Error('duty-data.js 載入逾時')); }, 9000);
+    script.onload = () => {
       clearTimeout(timer);
       script.remove();
-      if (previous !== undefined) window.EXTERNAL_WEEK_DATA = previous;
-      else delete window.EXTERNAL_WEEK_DATA;
-    }
-    script.onload = () => {
-      const data = window.EXTERNAL_WEEK_DATA;
-      cleanup();
+      // 同時檢查 window 屬性與頂層 const/let 詞法綁定
+      let data = window.EXTERNAL_WEEK_DATA;
+      if (!data) {
+        try {
+          if (typeof EXTERNAL_WEEK_DATA !== 'undefined') data = EXTERNAL_WEEK_DATA;
+        } catch (e) {}
+      }
       if (data) resolve(data);
-      else reject(new Error('duty-data.js 未暴露全域變數'));
+      else reject(new Error('duty-data.js 未暴露 EXTERNAL_WEEK_DATA'));
     };
-    script.onerror = () => { cleanup(); reject(new Error('duty-data.js 載入失敗')); };
+    script.onerror = () => {
+      clearTimeout(timer);
+      script.remove();
+      reject(new Error('duty-data.js 腳本載入失敗'));
+    };
     script.src = url + (url.includes('?') ? '&' : '?') + '_=' + Date.now();
     document.head.appendChild(script);
   });
 }
 
 async function fetchHusbandDuty(url) {
-  // 優先嘗試 fetch 解析（兼容 var / const / let EXTERNAL_WEEK_DATA 或純 JSON）
+  // 策略 1：<script> 標籤直接載入（不受 CORS 限制，且支援 const/var EXTERNAL_WEEK_DATA）
   try {
-    const r = await fetchWithTimeout(url + (url.includes('?') ? '&' : '?') + '_=' + Date.now(), 7500);
+    const weeks = await loadDutyDataScript(url);
+    const map = parseHusbandDutyPayload(weeks);
+    if (Object.keys(map).length) return map;
+  } catch (e) {}
+
+  // 策略 2：直接 fetch（若伺服器有開放 CORS）
+  try {
+    const r = await fetchWithTimeout(url + (url.includes('?') ? '&' : '?') + '_=' + Date.now(), 7000);
     if (r.ok) {
-      const text = await r.text();
-      let payload = null;
-      try {
-        payload = JSON.parse(text);
-      } catch (e) {
-        const cleaned = text
-          .replace(/^\s*(?:export\s+default\s+|(?:window\.)?EXTERNAL_WEEK_DATA\s*=|(?:const|let|var)\s+EXTERNAL_WEEK_DATA\s*=)\s*/m, '')
-          .replace(/;\s*$/, '');
-        payload = (new Function('return (' + cleaned + ')'))();
-      }
+      const payload = evalJsDutyText(await r.text());
       const map = parseHusbandDutyPayload(payload);
       if (Object.keys(map).length) return map;
     }
   } catch (e) {}
 
-  // 後備：<script> 標籤載入
-  const weeks = await loadDutyDataScript(url);
-  const map = parseHusbandDutyPayload(weeks);
+  // 策略 3：CORS 代理並行競速後沙盒解析
+  const proxiedText = await fetchTextViaCorsRace(url, t => t.includes('EXTERNAL_WEEK_DATA') || t.includes('陳曦彥'), 10000);
+  const payload = evalJsDutyText(proxiedText);
+  const map = parseHusbandDutyPayload(payload);
   if (!Object.keys(map).length) throw new Error('duty-data.js 未找到陳曦彥更期');
   return map;
 }
 
 /* =========================================================
    3. 老婆更期 Google Sheet
-   抽取試算表內所有「丘彩燕」更期
+   修正 headers=0 表頭吞沒問題，並自動探測試算表內所有週次分頁抽取「丘彩燕」更期
    ========================================================= */
+async function discoverSheetTabsFromHtmlView(sheetId) {
+  try {
+    const html = await fetchTextViaCorsRace(
+      `https://docs.google.com/spreadsheets/d/${sheetId}/htmlview`,
+      t => t.includes('sheet-menu') || t.includes('docs-sheet-tab') || t.includes('gid='),
+      9000
+    );
+    const tabs = [];
+    const seen = new Set();
+    const re = /id="sheet-button-([^"]+)"[^>]*>[\s\S]*?<a[^>]*>([^<]+)<\/a>/g;
+    let m;
+    while ((m = re.exec(html)) !== null) {
+      const gid = m[1].trim();
+      const name = m[2].trim();
+      if (gid && name && !seen.has(gid)) {
+        seen.add(gid);
+        tabs.push({ gid, name });
+      }
+    }
+    return tabs;
+  } catch (e) {
+    return [];
+  }
+}
+
 function buildCandidateMondays() {
   const mondays = new Set();
-  // 涵蓋 2027 全年 52 週（對應 OPC DUTY 2027.01.04 - 2028.01.02）
-  let cur = '2027-01-04';
-  while (cur <= '2027-12-27') {
+  // 涵蓋 2026-11 至 2028-01 所有週一
+  let cur = '2026-11-02';
+  while (cur <= '2028-01-03') {
     mondays.add(cur);
     cur = addDays(cur, 7);
   }
-  // 同時涵蓋目前檢視月份前後各 6 週（若有 2026 / 2028 分頁亦可自動讀取）
   const viewCenter = formatLocalDate(new Date(state.viewYear, state.viewMonth, 15));
-  for (let w = -6; w <= 6; w++) {
+  for (let w = -8; w <= 8; w++) {
     mondays.add(getMondayOfDate(addDays(viewCenter, w * 7)));
   }
   return Array.from(mondays);
 }
 
-async function fetchSingleWifeWeek(sheetId, monStr) {
-  const [y, m, d] = monStr.split('-').map(Number);
-  const tabName = `${y}.${String(m).padStart(2, '0')}.${String(d).padStart(2, '0')}`;
-  const url = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(tabName)}`;
+function parseMondayFromTabName(tabName) {
+  const m = String(tabName || '').trim().match(/(\d{4})[\.\-\/](\d{1,2})[\.\-\/](\d{1,2})/);
+  if (!m) return null;
+  return `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
+}
 
-  const r = await fetchWithTimeout(url, 8000);
+async function fetchWifeSheetByQuery(sheetId, queryParam, expectedMonStr) {
+  // 關鍵修正：加上 &headers=0 防止 Google gviz 把第 1-2 行日期標題吞入 table.cols
+  const url = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:json&headers=0&${queryParam}`;
+  const r = await fetchWithTimeout(url, 9000);
   if (!r.ok) return null;
   const text = await r.text();
   const match = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*?)\);?\s*$/);
   if (!match) return null;
 
-  const rows = JSON.parse(match[1])?.table?.rows || [];
-  if (rows.length < 4) return null;
+  const json = JSON.parse(match[1]);
+  if (json.status === 'error') return null;
 
-  // 驗證表頭是否確實為該週（防止 gviz 在分頁不存在時預設回傳第一頁）
-  const headerStr = rows.slice(0, 3)
-    .map(rw => (rw.c || []).map(c => String(c?.f || c?.v || '')).join('|'))
-    .join('|');
-  const dmTag = `${d}/${m}`;
-  const mdTag = `${m}/${d}`;
-  if (!headerStr.includes(dmTag) && !headerStr.includes(mdTag)) {
-    return null;
+  const rows = json?.table?.rows || [];
+  if (rows.length < 3) return null;
+
+  // 若透過 sheet=名稱 查詢，驗證表頭日期防止 gviz 在分頁不存在時回傳預設第一頁
+  if (expectedMonStr) {
+    const [, m, d] = expectedMonStr.split('-').map(Number);
+    const headerCells = rows.slice(0, 4).flatMap(rw => (rw.c || []).map(c => String(c?.f || c?.v || '').trim()));
+    const validPatterns = [
+      `${d}/${m}`,
+      `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`,
+      `${m}/${d}`,
+      `${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}`,
+      `${m}.${String(d).padStart(2, '0')}`,
+      `${m}.${d}`
+    ];
+    const headerJoined = headerCells.join('|');
+    if (!validPatterns.some(pat => headerJoined.includes(pat))) {
+      return null;
+    }
   }
 
   const weekMap = {};
   for (const row of rows) {
     const cells = row.c || [];
-    // 優先精準定位「丘彩燕」所在儲存格（X 欄），其後連續 7 欄（Y..AE）即為週一至週日更期
     let nameCol = cells.findIndex(cell => String(cell?.f || cell?.v || '').includes('丘彩燕'));
     if (nameCol === -1) {
-      const enCol = cells.findIndex(cell => String(cell?.f || cell?.v || '').toLowerCase().includes('yau choi yin'));
-      if (enCol !== -1) {
-        const nextVal = String(cells[enCol + 1]?.f || cells[enCol + 1]?.v || '');
-        nameCol = nextVal.includes('丘彩燕') ? enCol + 1 : enCol;
-      }
+      nameCol = cells.findIndex(cell => String(cell?.f || cell?.v || '').toLowerCase().includes('yau choi yin'));
     }
     if (nameCol !== -1) {
+      // 若緊接下一欄仍是中/英文姓名欄，則自動順延一格才開始讀取週一至週日更期
+      const nextText = String(cells[nameCol + 1]?.f || cells[nameCol + 1]?.v || '').trim();
+      const startCol = (nextText.includes('丘彩燕') || nextText.toLowerCase().includes('yau choi yin'))
+        ? nameCol + 2
+        : nameCol + 1;
+
       for (let o = 0; o < 7; o++) {
-        const shift = String(cells[nameCol + 1 + o]?.f || cells[nameCol + 1 + o]?.v || '').trim().replace(/\s+/g, ' ');
-        if (shift) weekMap[addDays(monStr, o)] = shift;
+        const shift = String(cells[startCol + o]?.f || cells[startCol + o]?.v || '').trim().replace(/\s+/g, ' ');
+        if (shift) weekMap[addDays(expectedMonStr, o)] = shift;
       }
       if (Object.keys(weekMap).length) return weekMap;
     }
@@ -682,22 +755,51 @@ async function fetchSingleWifeWeek(sheetId, monStr) {
 }
 
 async function fetchAllWifeDutiesFromSheet(sheetId) {
-  const mondays = buildCandidateMondays();
   const merged = {};
-  const batchSize = 10;
+  const batchSize = 12;
 
-  for (let i = 0; i < mondays.length; i += batchSize) {
-    const batch = mondays.slice(i, i + batchSize);
-    const results = await Promise.allSettled(batch.map(mon => fetchSingleWifeWeek(sheetId, mon)));
-    results.forEach(res => {
-      if (res.status === 'fulfilled' && res.value) {
-        Object.assign(merged, res.value);
-      }
-    });
+  // 1. 先嘗試透過 htmlview 取得試算表內所有真實分頁清單 (gid + 分頁名)
+  const discoveredTabs = await discoverSheetTabsFromHtmlView(sheetId);
+  const datedTabs = discoveredTabs
+    .map(t => ({ ...t, monStr: parseMondayFromTabName(t.name) }))
+    .filter(t => t.monStr);
+
+  if (datedTabs.length > 0) {
+    for (let i = 0; i < datedTabs.length; i += batchSize) {
+      const batch = datedTabs.slice(i, i + batchSize);
+      const results = await Promise.allSettled(
+        batch.map(t => fetchWifeSheetByQuery(sheetId, `gid=${encodeURIComponent(t.gid)}`, t.monStr))
+      );
+      results.forEach(res => {
+        if (res.status === 'fulfilled' && res.value) Object.assign(merged, res.value);
+      });
+    }
+  }
+
+  // 2. 若未能取得分頁清單或資料仍為空，直接以週一分頁名稱 (YYYY.MM.DD / YYYY.M.D) 並行探測
+  if (!Object.keys(merged).length) {
+    const mondays = buildCandidateMondays();
+    for (let i = 0; i < mondays.length; i += batchSize) {
+      const batch = mondays.slice(i, i + batchSize);
+      const results = await Promise.allSettled(batch.map(async monStr => {
+        const [y, m, d] = monStr.split('-').map(Number);
+        const padTab = `${y}.${String(m).padStart(2, '0')}.${String(d).padStart(2, '0')}`;
+        const res1 = await fetchWifeSheetByQuery(sheetId, `sheet=${encodeURIComponent(padTab)}`, monStr);
+        if (res1) return res1;
+        const shortTab = `${y}.${m}.${d}`;
+        if (shortTab !== padTab) {
+          return await fetchWifeSheetByQuery(sheetId, `sheet=${encodeURIComponent(shortTab)}`, monStr);
+        }
+        return null;
+      }));
+      results.forEach(res => {
+        if (res.status === 'fulfilled' && res.value) Object.assign(merged, res.value);
+      });
+    }
   }
 
   if (!Object.keys(merged).length) {
-    throw new Error('未能從試算表讀取丘彩燕更期（請確認試算表權限為知道連結者可檢視）');
+    throw new Error('未能從試算表讀取丘彩燕更期（請確認試算表已設為「知道連結的使用者均可查看」）');
   }
   return merged;
 }
@@ -738,7 +840,7 @@ async function syncAllSources(isManual = false) {
       state.sourceStatus.husbandDuty = { ok: true, label: 'duty-data.js 已同步', count: Object.keys(state.data.husbandDutyMap).length };
     } else {
       warn++;
-      state.sourceStatus.husbandDuty = { ok: false, label: '連線失敗（已用內置推算）', count: Object.keys(state.data.husbandDutyMap).length };
+      state.sourceStatus.husbandDuty = { ok: false, label: tasks[0].reason?.message || '連線失敗（已用內置推算）', count: Object.keys(state.data.husbandDutyMap).length };
     }
 
     // 2. 老婆更期
@@ -767,8 +869,12 @@ async function syncAllSources(isManual = false) {
     });
 
     const now = new Date();
-    state.lastSyncDate = getTodayStr();
-    state.lastSyncTime = `${state.lastSyncDate} ${now.toLocaleTimeString('zh-HK', { hour: '2-digit', minute: '2-digit' })}`;
+    const todayStr = getTodayStr();
+    state.hasSyncWarning = warn > 0;
+    if (warn < 5) {
+      state.lastSyncDate = todayStr;
+    }
+    state.lastSyncTime = `${todayStr} ${now.toLocaleTimeString('zh-HK', { hour: '2-digit', minute: '2-digit' })}`;
     saveLocalCache();
 
     if (warn) {
@@ -777,6 +883,7 @@ async function syncAllSources(isManual = false) {
       setTopStatus('ok', '✅ 已全部同步', `上次同步：${state.lastSyncTime}`);
     }
   } catch (err) {
+    state.hasSyncWarning = true;
     setTopStatus('warn', '⚠️ 同步異常', `已顯示本機快取（${err.message}）`);
   } finally {
     state.isSyncing = false;
@@ -945,6 +1052,18 @@ function resetDefaultUrls() {
   openSourceModal();
 }
 
+function clearCacheAndResync() {
+  try { localStorage.removeItem(CACHE_STORAGE_KEY); } catch (e) {}
+  state.data.husbandDutyMap = { ...BUILTIN_HUSBAND_ACTUAL };
+  state.data.wifeDutyMap = {};
+  state.data.babyEvents = [];
+  state.data.wifeEvents = [];
+  state.data.husbandEvents = [];
+  state.lastSyncDate = '';
+  closeSourceModal();
+  syncAllSources(true);
+}
+
 function saveSourceConfigAndSync() {
   state.config.husbandDutyApiUrl = document.getElementById('cfg-husband-duty-url').value.trim() || DEFAULT_CONFIG.husbandDutyApiUrl;
   state.config.wifeSheetId = document.getElementById('cfg-wife-sheet-id').value.trim() || DEFAULT_CONFIG.wifeSheetId;
@@ -972,13 +1091,11 @@ function initSwipeNavigation() {
 }
 
 function setupDailyAutoScheduler() {
-  // 1. 每次切回網頁／主畫面 App 時，若已跨日即自動同步最新資料
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && state.lastSyncDate !== getTodayStr()) {
+    if (document.visibilityState === 'visible' && (state.lastSyncDate !== getTodayStr() || state.hasSyncWarning)) {
       syncAllSources(false);
     }
   });
-  // 2. 長時間保持開啟時，每 15 分鐘檢查是否已進入新的一天並自動更新
   setInterval(() => {
     if (state.lastSyncDate !== getTodayStr()) {
       syncAllSources(false);
